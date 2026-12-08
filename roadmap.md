@@ -1,3 +1,7 @@
+# Partial machine analysis publishing
+- [x] Allow completed machines to publish independently, preserve issued snapshots, and keep outstanding machines in discussion.
+- [ ] Verify mixed-machine publication, later completion, notifications and phone view.
+
 # Billing sample cleanup
 - [x] Add manager-only confirmed invoice deletion; eight tests pass. Signed-in cancellation/delete/reload verified on desktop/phone; removed only LAXMI ORGANIC UNIT#1 sample ysaxbdb (Aug–Oct 2026), database confirms removal with plant/config retained and report unchanged; no runtime errors, clean build.
 

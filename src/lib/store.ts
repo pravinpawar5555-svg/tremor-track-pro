@@ -1,4 +1,4 @@
-import { analysisProgress, analysisSummaryText, blankAnalysis, isEscalated, type MachineAnalysis } from "./ticket-analysis";
+import { analysisProgress, analysisSummaryText, publishableRows, publishCompletedRows, publicationStatus, blankAnalysis, isEscalated, type MachineAnalysis } from "./ticket-analysis";
 import { useSyncExternalStore } from "react";
 import { notifyNew } from "./push.functions";
 
@@ -929,13 +929,15 @@ async function loadFromCloud() {
   housekeeping();
 }
 
+let ticketSaves: Promise<unknown> = Promise.resolve();
+
 function pushDiff<T extends { id: string }>(table: string, prev: T[], next: T[], toRow: (x: T) => unknown) {
   const before = new Map(prev.map((x) => [x.id, JSON.stringify(x)]));
   const ups = next.filter((x) => before.get(x.id) !== JSON.stringify(x)).map(toRow);
   const keep = new Set(next.map((x) => x.id));
   const dels = prev.filter((x) => !keep.has(x.id)).map((x) => x.id);
   if (ups.length) {
-    db.from(table)
+    const save = () => db.from(table)
       .upsert(ups)
       .then((res: { error?: unknown }) => {
         if (res?.error) console.error(`cloud save failed (${table})`, res.error);
@@ -944,6 +946,8 @@ function pushDiff<T extends { id: string }>(table: string, prev: T[], next: T[],
             notifyNew({ data: { kind: table === "messages" ? "message" : "ticket", id: item.id } }).catch((e) => console.error("push notify failed", e));
         }
       });
+    if (table === "tickets") ticketSaves = ticketSaves.then(save);
+    else void save();
   }
   if (dels.length) {
     db.from(table)
@@ -1491,13 +1495,24 @@ export function respondToTicket(id: string, authorId: string, text: string) {
   return { ok: true, message: "Recommendation recorded and shared in the chat." };
 }
 
-/** Manager saves machine-wise analysis rows; ticket moves to in-discussion while review is under way. */
+/** Preserve issued legacy snapshots before subsequent draft edits. */
+function withIssuedSnapshots(t: Ticket, rows: MachineAnalysis[]) {
+  const before = t.publishedOn ? publishCompletedRows(t.analysis ?? [], true) : t.analysis ?? [];
+  return rows.map((a, i) => {
+    const issued = a.publishedAnalysis ?? before[i]?.publishedAnalysis;
+    return issued ? { ...a, publishedAnalysis: issued } : a;
+  });
+}
+
+/** Saving outstanding work must not mark a partially issued ticket responded. */
 export function saveTicketAnalysis(id: string, analysis: MachineAnalysis[]) {
   commit({
     ...data,
-    tickets: data.tickets.map((t) =>
-      t.id === id ? { ...t, analysis, status: t.status === "open" ? ("in-discussion" as TicketStatus) : t.status } : t,
-    ),
+    tickets: data.tickets.map((t) => {
+      if (t.id !== id) return t;
+      const rows = withIssuedSnapshots(t, analysis);
+      return { ...t, analysis: rows, status: t.status === "closed" ? t.status : t.publishedOn ? publicationStatus(rows) : t.status === "open" ? "in-discussion" as const : t.status };
+    }),
   });
 }
 
@@ -1507,23 +1522,32 @@ export function requestMachineInfo(id: string, authorId: string, analysis: Machi
   return sendMessage(ticketThread(id), authorId, `More information required — ${machine}:\n${text.trim()}`);
 }
 
-/** Publish the consolidated analysis: posts one summary in the ticket chat (notifies the engineer) and marks it responded. */
-export function publishTicketAnalysis(id: string, authorId: string, analysis: MachineAnalysis[]) {
+/** Issue completed machines, saving and reading back before sharing their summary. */
+export async function publishTicketAnalysis(id: string, authorId: string, analysis: MachineAnalysis[]) {
   const t = data.tickets.find((x) => x.id === id);
   if (!t) return { ok: false, message: "Ticket not found." };
-  if (analysisProgress(analysis).pending) return { ok: false, message: "Complete every machine before publishing." };
-  const text = analysisSummaryText(analysis, engineerName(data, authorId), plantName(data, t.plantId), t.ticketNo);
+  const rows = withIssuedSnapshots(t, analysis);
+  if (!publishableRows(rows, !!t.publishedOn).length) return { ok: false, message: "Complete a new or updated machine analysis before publishing." };
+  const issued = publishCompletedRows(rows, !!t.publishedOn);
+  const text = analysisSummaryText(issued, engineerName(data, authorId), plantName(data, t.plantId), t.ticketNo);
   const msg: ChatMessage = { id: uid("ms"), thread: ticketThread(id), authorId, text, date: TODAY, at: nowTime(), readBy: [authorId] };
-  commit({
-    ...data,
-    messages: [...data.messages, msg],
-    tickets: data.tickets.map((x) =>
-      x.id === id
-        ? { ...x, analysis, status: "responded" as TicketStatus, response: text, respondedOn: TODAY, publishedOn: TODAY }
-        : x,
-    ),
-  });
-  return { ok: true, message: "Analysis published and the engineer notified." };
+  const next = { ...t, analysis: issued, status: publicationStatus(issued), response: text, respondedOn: TODAY, publishedOn: TODAY };
+  try {
+    await ticketSaves;
+    const saved = await db.from("tickets").update(ticketToRow(next)).eq("id", id).select().single();
+    if (saved.error || !saved.data) throw new Error(saved.error?.message ?? "Analysis was not saved.");
+    const ticket = rowToTicket(saved.data);
+    data = { ...data, tickets: data.tickets.map((x) => x.id === id ? ticket : x) };
+    listeners.forEach((l) => l());
+    const shared = await db.from("messages").insert(messageToRow(msg)).select().single();
+    if (shared.error || !shared.data) throw new Error(shared.error?.message ?? "Analysis saved but the engineer message was not sent.");
+    data = { ...data, messages: [...data.messages, rowToMessage(shared.data)] };
+    listeners.forEach((l) => l());
+    void notifyNew({ data: { kind: "message", id: msg.id } }).catch((e) => console.error("push notify failed", e));
+    return { ok: true, message: analysisProgress(issued).pending ? "Completed analyses published; outstanding machines remain in discussion. Engineer notified." : "Analysis published and the engineer notified." };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Analysis could not be published." };
+  }
 }
 
 export function setTicketStatus(id: string, status: TicketStatus) {

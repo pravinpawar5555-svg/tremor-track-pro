@@ -22,6 +22,9 @@ import {
   analysisProgress,
   analysisStatusLabel,
   canComplete,
+  issuedAnalysis,
+  publishableRows,
+  publishCompletedRows,
   conditionLabel,
   markNormal,
   nextPendingIndex,
@@ -257,15 +260,17 @@ export function MachineAnalysisSection({
   published: boolean;
   onSave: (rows: MachineAnalysis[]) => void;
   onRequestInfo: (rows: MachineAnalysis[], machine: string, text: string) => void;
-  onPublish: (rows: MachineAnalysis[]) => void;
+  onPublish: (rows: MachineAnalysis[]) => Promise<void>;
 }) {
-  const [rows, setRows] = useState(initial);
+  const normalize = (value: MachineAnalysis[]) => published && !value.some((a) => a.publishedAnalysis) ? publishCompletedRows(value, true) : value;
+  const [rows, setRows] = useState(() => normalize(initial));
   const key = JSON.stringify(initial);
-  useEffect(() => setRows(initial), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setRows(normalize(initial)), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<number>(() => (editable ? initial.findIndex((r) => r.status !== "complete") : -1));
   const [infoText, setInfoText] = useState("");
   const [askInfo, setAskInfo] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const { data: reg } = useTechnical(plantId);
   const [drawer, setDrawer] = useState<number | null>(null);
   /** Permanent register link for a row: stored id, else matched by area + machine name. */
@@ -284,8 +289,9 @@ export function MachineAnalysisSection({
   const p = analysisProgress(rows);
   const stage = reviewStage(rows, published);
   const readOnly = !editable;
-  // Engineers see the analysis only after publishing.
-  const hidden = readOnly && !published;
+  const readyToIssue = publishableRows(rows, published);
+  const issuedCount = rows.filter((a) => issuedAnalysis(a, rows, published)).length;
+  const hidden = readOnly && !issuedCount;
 
   const patch = (i: number, v: Partial<MachineAnalysis>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...v } : x)));
   const commitRows = (next: MachineAnalysis[]) => {
@@ -328,7 +334,7 @@ export function MachineAnalysisSection({
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="label-caps">Machine-wise analysis</div>
-        <Badge tone={stage === "published" ? "normal" : stage === "ready" ? "monitor" : stage === "partial" ? "amber" : "grey"}>
+        <Badge tone={stage === "published" ? "normal" : stage === "ready" ? "monitor" : (stage === "partial" || stage === "partial-published") ? "amber" : "grey"}>
           {reviewStageLabel[stage]}
         </Badge>
       </div>
@@ -348,9 +354,13 @@ export function MachineAnalysisSection({
         </p>
       ) : null}
 
-      <div className="divide-y divide-line/60 rounded-md ring-1 ring-line/70">
+      {issuedCount ? <Badge tone="normal">Published {issuedCount} / {p.total}</Badge> : null}
+      <fieldset disabled={publishing} className="min-w-0 divide-y divide-line/60 rounded-md ring-1 ring-line/70">
         {rows.map((a, i) => {
           const isOpen = open === i;
+          const issued = issuedAnalysis(a, rows, published);
+          const shown = readOnly ? issued : a;
+          const rowHidden = readOnly && !shown;
           return (
             <div key={`${a.area}-${a.machine}-${i}`}>
               <button
@@ -363,13 +373,13 @@ export function MachineAnalysisSection({
                   <span className="block truncate text-sm font-medium">{a.machine}</span>
                   <span className="block truncate text-[11px] text-mute">
                     {a.area || "—"}
-                    {!hidden && a.fault && a.fault !== "None" ? ` · ${a.fault}` : ""}
-                    {!hidden && a.status === "complete" ? " · Analysis complete" : ""}
+                    {!rowHidden && shown?.fault && shown.fault !== "None" ? ` · ${shown.fault}` : ""}
+                    {!rowHidden && shown?.status === "complete" ? " · Analysis complete" : ""}
                   </span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  {editable ? (histories[i]?.length ? <span className="hidden text-[10px] text-mute sm:inline">History: {histories[i]!.length}</span> : <Badge tone="grey">First analysis</Badge>) : null}
-                  {hidden ? <Badge tone="grey">Pending review</Badge> : <RowBadge a={a} />}
+                  {editable ? (histories[i]?.length ? <span className="hidden text-[10px] text-mute sm:inline">History: {histories[i]?.length}</span> : <Badge tone="grey">First analysis</Badge>) : null}
+                  {a.status === "more-info" ? <Badge tone="purple">More info required</Badge> : rowHidden ? <Badge tone="grey">Not published</Badge> : <RowBadge a={shown ?? a} />}
                   {isOpen ? <ChevronDown className="size-4 text-mute" /> : <ChevronRight className="size-4 text-mute" />}
                 </span>
               </button>
@@ -396,13 +406,13 @@ export function MachineAnalysisSection({
                   {editable ? <div className="label-caps -mb-1 pt-1">Current analysis</div> : null}
 
                   {readOnly ? (
-                    hidden ? null : (
+                    !shown ? <p className="text-xs text-mute">Analysis not yet published.</p> : (
                       <div className="grid gap-2 text-sm sm:grid-cols-2">
-                        <div><div className="label-caps">Condition</div>{a.condition ? conditionLabel[a.condition] : "—"}</div>
-                        <div><div className="label-caps">Fault type</div>{a.fault || "—"}</div>
-                        <div><div className="label-caps">Severity</div>{a.severity ? severityLabel[a.severity] : "—"}</div>
-                        <div className="sm:col-span-2"><div className="label-caps">Manager observation</div><p className="whitespace-pre-wrap">{a.observation || "—"}</p></div>
-                        <div className="sm:col-span-2"><div className="label-caps">Recommendation / next action</div><p className="whitespace-pre-wrap">{a.recommendation || "—"}</p></div>
+                        <div><div className="label-caps">Condition</div>{shown.condition ? conditionLabel[shown.condition] : "—"}</div>
+                        <div><div className="label-caps">Fault type</div>{shown.fault || "—"}</div>
+                        <div><div className="label-caps">Severity</div>{shown.severity ? severityLabel[shown.severity] : "—"}</div>
+                        <div className="sm:col-span-2"><div className="label-caps">Manager observation</div><p className="whitespace-pre-wrap">{shown.observation || "—"}</p></div>
+                        <div className="sm:col-span-2"><div className="label-caps">Recommendation / next action</div><p className="whitespace-pre-wrap">{shown.recommendation || "—"}</p></div>
                       </div>
                     )
                   ) : (
@@ -458,24 +468,25 @@ export function MachineAnalysisSection({
             </div>
           );
         })}
-      </div>
+      </fieldset>
 
       {drawer !== null && rows[drawer] ? (
-        <HistoryDrawer machine={rows[drawer]!.machine} area={rows[drawer]!.area} history={histories[drawer] ?? []} nameOf={nameOf} onClose={() => setDrawer(null)} />
+        <HistoryDrawer machine={rows[drawer]?.machine ?? ""} area={rows[drawer]?.area ?? ""} history={histories[drawer] ?? []} nameOf={nameOf} onClose={() => setDrawer(null)} />
       ) : null}
 
-      {editable && !published && stage === "ready" ? (
+      {editable && readyToIssue.length > 0 ? (
         confirm ? (
           <div className="grid gap-2 rounded-md bg-signal/5 p-3 text-sm ring-1 ring-signal/30">
-            <div className="font-medium">{p.total} machines reviewed</div>
+            <div className="font-medium">{readyToIssue.length} completed machine analyses ready to publish</div>
             <div className="text-xs text-mute">Normal: {p.normal} · Monitor: {p.monitor} · Attention / Abnormal: {p.attention}</div>
-            <div className="flex gap-2">
-              <Button variant="solid" onClick={() => { onPublish(rows); setConfirm(false); }}>Publish &amp; notify engineer</Button>
-              <Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button>
+            <p className="text-xs text-mute">{p.reviewed} of {p.total} machines complete · {p.pending} outstanding · {p.moreInfo} need more information</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="solid" disabled={publishing} onClick={async () => { setPublishing(true); try { await onPublish(rows); setConfirm(false); } finally { setPublishing(false); } }}>{publishing ? "Publishing…" : "Publish & notify engineer"}</Button>
+              <Button variant="ghost" disabled={publishing} onClick={() => setConfirm(false)}>Cancel</Button>
             </div>
           </div>
         ) : (
-          <div><Button variant="solid" onClick={() => setConfirm(true)}>Publish analysis &amp; recommendations</Button></div>
+          <div><Button variant="solid" onClick={() => setConfirm(true)}>{published ? "Publish updated analysis" : p.pending ? `Publish completed analyses (${readyToIssue.length} of ${p.total})` : "Publish analysis & recommendations"}</Button></div>
         )
       ) : null}
     </div>

@@ -22,6 +22,8 @@ export interface MachineAnalysis {
   analyzedOn?: string | undefined;
   analyzedBy?: string | undefined;
   sensors?: string[] | undefined;
+  /** Last issued snapshot; later drafts must not replace the engineer's issued analysis. */
+  publishedAnalysis?: Omit<MachineAnalysis, "publishedAnalysis"> | undefined;
 }
 
 export const conditionLabel: Record<Condition, string> = {
@@ -145,12 +147,43 @@ export function canComplete(a: MachineAnalysis) {
   return !!a.condition && !!a.observation.trim() && !!a.recommendation.trim();
 }
 
-export type ReviewStage = "open" | "under-review" | "partial" | "ready" | "published";
+export function issuedAnalysis(a: MachineAnalysis, rows: MachineAnalysis[], legacyPublished = false): MachineAnalysis | undefined {
+  return a.publishedAnalysis ?? (legacyPublished && !rows.some((r) => r.publishedAnalysis) && a.status === "complete" ? a : undefined);
+}
 
-/** Overall review stage shown on the ticket; publishing is only allowed once every machine is complete. */
+function snapshot(a: MachineAnalysis): Omit<MachineAnalysis, "publishedAnalysis"> {
+  const { publishedAnalysis: _issued, ...value } = a;
+  return value;
+}
+
+export function publishableRows(rows: MachineAnalysis[], legacyPublished = false): MachineAnalysis[] {
+  return rows.filter((a) => {
+    if (a.status !== "complete" || !canComplete(a)) return false;
+    const issued = issuedAnalysis(a, rows, legacyPublished);
+    return !issued || JSON.stringify(snapshot(a)) !== JSON.stringify(snapshot(issued));
+  });
+}
+
+export function publishCompletedRows(rows: MachineAnalysis[], legacyPublished = false): MachineAnalysis[] {
+  return rows.map((a) => {
+    const issued = issuedAnalysis(a, rows, legacyPublished);
+    return a.status === "complete" && canComplete(a)
+      ? { ...a, publishedAnalysis: snapshot(a) }
+      : issued ? { ...a, publishedAnalysis: snapshot(issued) } : a;
+  });
+}
+
+/** Partial issue stays in discussion until every machine has a current issued analysis. */
+export function publicationStatus(rows: MachineAnalysis[]): "in-discussion" | "responded" {
+  return rows.length > 0 && rows.every((a) => a.status === "complete" && !!a.publishedAnalysis) && !publishableRows(rows).length ? "responded" : "in-discussion";
+}
+
+export type ReviewStage = "open" | "under-review" | "partial" | "ready" | "partial-published" | "published";
+
+/** Published and outstanding machines remain independently visible. */
 export function reviewStage(rows: MachineAnalysis[], published: boolean): ReviewStage {
-  if (published) return "published";
   const p = analysisProgress(rows);
+  if (published && !publishableRows(rows, published).length) return p.pending ? "partial-published" : "published";
   if (!p.total) return "open";
   if (p.reviewed === p.total) return "ready";
   if (p.reviewed > 0 || rows.some((r) => r.status !== "pending")) return "partial";
@@ -161,6 +194,7 @@ export const reviewStageLabel: Record<ReviewStage, string> = {
   open: "Open",
   "under-review": "Under Review",
   partial: "Partially Reviewed",
+  "partial-published": "Partially Published",
   ready: "Ready to Publish",
   published: "Recommendation Issued",
 };
@@ -168,12 +202,13 @@ export const reviewStageLabel: Record<ReviewStage, string> = {
 /** Text posted to the ticket thread (and used for "Use in Report") once published. */
 export function analysisSummaryText(rows: MachineAnalysis[], managerName: string, plant: string, ticketNo: string) {
   const p = analysisProgress(rows);
+  const completed = rows.filter((r) => r.status === "complete" && canComplete(r));
   const head = [
-    `Manager Analysis Completed — ${plant} · ${ticketNo}`,
-    `${managerName} has completed machine-wise vibration analysis for ${p.total} machine${p.total === 1 ? "" : "s"}.`,
+    `Manager Analysis ${p.pending ? "Partially Published" : "Completed"} — ${plant} · ${ticketNo}`,
+    `${managerName} has issued machine-wise vibration analysis for ${completed.length} of ${p.total} machines.`,
     `Normal: ${p.normal} · Monitor: ${p.monitor} · Attention / Abnormal: ${p.attention}`,
   ];
-  const body = rows.map((r, i) =>
+  const body = completed.map((r, i) =>
     [
       `${i + 1}. ${r.machine}${r.area ? ` (${r.area})` : ""}`,
       `   Condition: ${r.condition ? conditionLabel[r.condition] : "—"}${r.fault ? ` · Fault: ${r.fault}` : ""}${r.severity ? ` · Severity: ${severityLabel[r.severity]}` : ""}`,
@@ -181,7 +216,10 @@ export function analysisSummaryText(rows: MachineAnalysis[], managerName: string
       `   Recommendation: ${r.recommendation}`,
     ].join("\n"),
   );
-  return [...head, "", ...body].join("\n");
+  const outstanding = rows.filter((r) => r.status !== "complete").map((r) =>
+    `${r.machine}${r.area ? ` (${r.area})` : ""}: ${analysisStatusLabel[r.status]}${r.status === "more-info" && r.infoRequest ? ` — ${r.infoRequest}` : ""}`,
+  );
+  return [...head, "", ...body, ...(outstanding.length ? ["", "Outstanding machines — not yet issued", ...outstanding] : [])].join("\n");
 }
 
 /** Escalation SLA: a high/critical or "need more information" ticket still waiting on the manager after this many hours. */

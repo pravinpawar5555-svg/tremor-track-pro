@@ -542,7 +542,7 @@ function DiscussionsPage() {
                     const res = requestMachineInfo(ticket.id, meId, rows, machine, text);
                     flash(res.ok ? `Information requested for ${machine}.` : res.message);
                   }}
-                  onPublish={(rows) => flash(publishTicketAnalysis(ticket.id, meId, rows).message)}
+                  onPublish={async (rows) => { const result = await publishTicketAnalysis(ticket.id, meId, rows); flash(result.message); }}
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
