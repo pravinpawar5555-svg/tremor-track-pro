@@ -10,3 +10,6 @@
 - Engineer monitoring is a manager-only read view over existing summaries and execScope; non-managers retain Workload only, and task-planning indicators are not attendance or online status.
 - Plant operational status is independent of category and retained in the main store; lifecycle updates read back before emit and database triggers append history, while ordinary plant edits omit lifecycle fields — prevents stale edits overwriting status, and retains technical/report history without automatic equipment movement.
 - Billing deletion is manager-only with explicit confirmation, targets one saved plant/period and checks returned deleted rows before refreshing; plant config and reports are untouched — prevents silent denied deletes and unrelated data loss.
+
+- Machine analysis publication stores per-row issued snapshots in existing tickets.analysis JSON; partial issues stay in discussion, and only new/updated complete rows enable reissue — avoids holding completed recommendations or exposing subsequent drafts.
+- Ticket saves are queued before publication; publishing reads back saved tickets/messages before notification — avoids stale draft writes overwriting issued analyses.

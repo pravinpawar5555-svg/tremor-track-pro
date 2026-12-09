@@ -1497,7 +1497,8 @@ export function respondToTicket(id: string, authorId: string, text: string) {
 
 /** Preserve issued legacy snapshots before subsequent draft edits. */
 function withIssuedSnapshots(t: Ticket, rows: MachineAnalysis[]) {
-  const before = t.publishedOn ? publishCompletedRows(t.analysis ?? [], true) : t.analysis ?? [];
+  const prior = t.analysis ?? [];
+  const before = t.publishedOn && !prior.some((a) => a.publishedAnalysis) ? publishCompletedRows(prior, true) : prior;
   return rows.map((a, i) => {
     const issued = a.publishedAnalysis ?? before[i]?.publishedAnalysis;
     return issued ? { ...a, publishedAnalysis: issued } : a;

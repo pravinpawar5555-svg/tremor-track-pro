@@ -6,6 +6,11 @@ import {
   markNormal,
   nextPendingIndex,
   reviewStage,
+  publishableRows,
+  publishCompletedRows,
+  publicationStatus,
+  issuedAnalysis,
+  analysisSummaryText,
   NORMAL_OBSERVATION,
   type MachineAnalysis,
 } from "../ticket-analysis";
@@ -50,6 +55,54 @@ describe("ticket machine-wise analysis", () => {
     expect(reviewStage([done("a", "normal"), blankAnalysis("b")], false)).toBe("partial");
     expect(reviewStage([done("a", "normal"), done("b", "critical")], false)).toBe("ready");
     expect(reviewStage([done("a", "normal")], true)).toBe("published");
+  });
+
+  it("publishes completed machines even when another needs information", () => {
+    const rows = [done("Blower", "normal"), { ...blankAnalysis("Pump"), status: "more-info" as const, infoRequest: "Upload spectrum" }];
+    expect(publishableRows(rows).map((a) => a.machine)).toEqual(["Blower"]);
+    const issued = publishCompletedRows(rows);
+    expect(issued[0]?.publishedAnalysis?.recommendation).toBe("y");
+    expect(issued[1]?.publishedAnalysis).toBeUndefined();
+    expect(publicationStatus(issued)).toBe("in-discussion");
+    expect(reviewStage(issued, true)).toBe("partial-published");
+  });
+
+  it("does not publish draft, pending or information-required analyses", () => {
+    expect(publishableRows([blankAnalysis("A"), { ...done("B", "normal"), status: "draft" }, { ...done("C", "normal"), status: "more-info" }])).toEqual([]);
+  });
+
+  it("allows later completed machines to publish without duplicating unchanged issues", () => {
+    const rows = publishCompletedRows([done("Blower", "normal"), blankAnalysis("Pump")]);
+    expect(publishableRows(rows)).toEqual([]);
+    const next = rows.map((a) => a.machine === "Pump" ? done("Pump", "monitor") : a);
+    expect(publishableRows(next).map((a) => a.machine)).toEqual(["Pump"]);
+    expect(publicationStatus(publishCompletedRows(next))).toBe("responded");
+  });
+
+  it("retains issued recommendations while a later revision is still draft", () => {
+    const rows = publishCompletedRows([done("Blower", "normal")]);
+    const draft = rows.map((a) => ({ ...a, status: "draft" as const, recommendation: "Unreviewed correction" }));
+    const a = draft[0];
+    if (!a) throw new Error("Missing machine");
+    expect(issuedAnalysis(a, draft, true)?.recommendation).toBe("y");
+    expect(publishableRows(draft)).toEqual([]);
+    expect(publishableRows(draft.map((a) => ({ ...a, status: "complete" })))).toHaveLength(1);
+  });
+
+  it("legacy published tickets remain visible and are not offered unchanged for reissue", () => {
+    const rows = [done("Blower", "normal")];
+    const a = rows[0];
+    if (!a) throw new Error("Missing machine");
+    expect(issuedAnalysis(a, rows, true)?.machine).toBe("Blower");
+    expect(publishableRows(rows, true)).toEqual([]);
+  });
+
+  it("shares only completed recommendations and outstanding requests, never draft observations", () => {
+    const rows = [done("Blower", "normal"), { ...done("Pump", "attention"), status: "more-info" as const, observation: "Private draft", infoRequest: "Upload spectrum" }];
+    const summary = analysisSummaryText(rows, "Manager", "Plant", "FM-1");
+    expect(summary).toContain("1 of 2 machines");
+    expect(summary).toContain("Upload spectrum");
+    expect(summary).not.toContain("Private draft");
   });
 });
 
