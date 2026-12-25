@@ -1,3 +1,4 @@
+import { CustomerSupport } from "@/components/console/CustomerSupport";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/console/AppShell";
@@ -52,7 +53,7 @@ function EngineersPage() {
   const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null);
   const [confirmId, setConfirmId] = useState("");
   const [moveTo, setMoveTo] = useState("");
-  const [tab, setTab] = useState<"overview" | "engineers" | "workload" | "activity">("overview");
+  const [tab, setTab] = useState<"overview" | "engineers" | "workload" | "activity" | "allocation">("overview");
   const [accountSearch, setAccountSearch] = useState("");
   const [accountStatus, setAccountStatus] = useState("all");
 
@@ -100,8 +101,9 @@ function EngineersPage() {
         subtitle="Team monitoring, workload and account management"
       />
       <div className="mb-5 flex gap-2 overflow-x-auto border-b border-line pb-3">
-        {([{ id: "overview", label: "Team overview", icon: LayoutDashboard }, { id: "workload", label: "Workload", icon: CalendarDays }, { id: "activity", label: "Activity", icon: ActivityIcon }, { id: "engineers", label: "Team & accounts", icon: ShieldCheck }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant={tab === id ? "solid" : "ghost"} className="shrink-0" onClick={() => setTab(id)}><Icon className="size-4" />{label}{id === "engineers" && pendingUsers.length ? <span className="num">{pendingUsers.length}</span> : null}</Button>)}
+        {([{ id: "allocation", label: "Customer Allocation", icon: ShieldCheck }, { id: "overview", label: "Team overview", icon: LayoutDashboard }, { id: "workload", label: "Workload", icon: CalendarDays }, { id: "activity", label: "Activity", icon: ActivityIcon }, { id: "engineers", label: "Team & accounts", icon: ShieldCheck }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant={tab === id ? "solid" : "ghost"} className="shrink-0" onClick={() => setTab(id)}><Icon className="size-4" />{label}{id === "engineers" && pendingUsers.length ? <span className="num">{pendingUsers.length}</span> : null}</Button>)}
       </div>
+      {tab === "allocation" ? <CustomerSupport mode="allocation" /> : null}
       {tab === "overview" && <EngineerMonitoring onWorkload={() => setTab("workload")} />}
       {tab === "workload" ? <Workload data={data} myName={engineerName(data, data.currentUserId) || "Manager"} /> : null}
       {tab === "activity" ? <Activity /> : null}

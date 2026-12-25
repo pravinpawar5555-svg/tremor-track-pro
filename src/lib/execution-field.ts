@@ -71,7 +71,7 @@ export interface DaySubmission {
 }
 export interface WorkEntry {
   key: string;
-  source: "activity" | "visit" | "job" | "update";
+  source: "activity" | "visit" | "job" | "update" | "communication" | "support";
   sourceId: string;
   date: string;
   engineerIds: string[];

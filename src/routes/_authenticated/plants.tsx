@@ -1,3 +1,5 @@
+import { PlantSpocLabel } from "@/components/console/CustomerSupport";
+import { useCustomerSupport } from "@/lib/customer-support";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 import { Archive, ArrowRight, CheckCircle2, ChevronRight, Factory, Handshake, MoreHorizontal, PackageCheck } from "lucide-react";
@@ -97,6 +99,9 @@ function PlantsPage() {
   const [form, setForm] = useState<typeof blank & { id?: string }>(blank);
   const bs = useBranches();
   const domain = useDomain();
+  const {user}=Route.useRouteContext();
+  const allocation=useCustomerSupport(user.id,domain==="manager");
+  const [spocFilter,setSpocFilter]=useState("");
   const isManager = domain === "manager";
   const canBilling = domain === "manager" || domain === "customer_success";
   const billing = useBilling();
@@ -120,6 +125,8 @@ function PlantsPage() {
     if (branchF && p.branchId !== branchF) return false;
     if (salesF && p.salesEngineerId !== salesF) return false;
     if (csF && p.engineerId !== csF) return false;
+    const spoc=allocation.plants.find(x=>x.id===p.id)?.execution_spoc_id||p.executionSpocId;
+    if(spocFilter && (spocFilter === "unassigned" ? !!spoc : spoc!==spocFilter)) return false;
     if (!q.trim()) return true;
     const hay = [p.name, p.customer, p.location, o.branch?.name, o.branch?.rmName, o.sales?.name, o.kam?.name].join(" ").toLowerCase();
     return hay.includes(q.trim().toLowerCase());
@@ -269,13 +276,14 @@ function PlantsPage() {
                 <option value="demo">Demo</option>
               </Select>
             </Field>
-            <Field label="Assigned engineer">
+            <Field label="Customer Success Engineer">
               <Select value={form.engineerId || team[0]?.id || ""} onChange={(e) => setForm({ ...form, engineerId: e.target.value })}>
                 {team.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </Select>
             </Field>
+            {form.id ? <div className="sm:col-span-2"><PlantSpocLabel id={form.id}/>{isManager ? <Link className="ml-3 text-sm text-signal" to="/execution" search={{tab:"allocation"}}>Change Execution SPOC in Customer Allocation →</Link> : null}</div> : null}
             <div className="panel-inset grid gap-3 p-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-4">
               <div className="label-caps sm:col-span-2 xl:col-span-4">Branch & commercial ownership</div>
               <Field label="Branch">
@@ -359,7 +367,8 @@ function PlantsPage() {
         <Select value={csF} onChange={(e) => setCsF(e.target.value)}>
           <option value="">All CS engineers</option>{team.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
-        {(q || kamF || branchF || salesF || csF) ? <Button variant="ghost" onClick={() => { setQ(""); setKamF(""); setBranchF(""); setSalesF(""); setCsF(""); }}>Clear filters</Button> : null}
+        <Select aria-label="Plant Execution SPOC" value={spocFilter} onChange={e=>setSpocFilter(e.target.value)}><option value="">All Execution SPOCs</option><option value="unassigned">Unassigned plants</option>{allocation.directory.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+        {(q || kamF || branchF || salesF || csF || spocFilter) ? <Button variant="ghost" onClick={() => { setQ(""); setKamF(""); setBranchF(""); setSalesF(""); setCsF(""); setSpocFilter(""); }}>Clear filters</Button> : null}
       </div>
       {canBilling ? (
         <div className="mb-3 inline-flex rounded-md p-0.5 ring-1 ring-line/80">
@@ -432,6 +441,7 @@ function PlantsPage() {
                   {canBilling && p.category === "demo" ? <DemoFollowUp plant={p} userId={me} /> : null}
                   <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                     <span className="text-mute">CS Engineer</span><span className="truncate">{engineerName(data, p.engineerId)}</span>
+                    <span className="text-mute">Execution</span><PlantSpocLabel id={p.id}/>
                     <span className="text-mute">Last report</span><span className="num">{fmtDate(s.lastReportSent)}</span>
                     <span className="text-mute">Contact</span><span className="truncate">{p.contact || "—"} {p.contactPhone ? <a className="num text-signal" href={`tel:${p.contactPhone}`}>{p.contactPhone}</a> : null}</span>
                   </div>
@@ -517,7 +527,7 @@ function PlantsPage() {
                           {canBilling ? <BillingLine view={bv(p)} onOpen={() => setBillPlant(p)} /> : null}
                         </Td>
                         <Td className="align-top">
-                          <div className="truncate text-xs"><span className="text-mute">CS:</span> {engineerName(data, p.engineerId)}</div>
+                          <div className="truncate text-xs"><span className="text-mute">CS:</span> {engineerName(data, p.engineerId)}</div><div><PlantSpocLabel id={p.id}/></div>
                           <div className="truncate text-xs text-mute">{o.branch?.name ?? "No branch"} · {o.sales?.name ?? "No sales eng."}</div>
                           <PlantDateChip plant={p} />
                           {canBilling && p.category === "demo" ? <DemoFollowUp plant={p} userId={me} /> : null}

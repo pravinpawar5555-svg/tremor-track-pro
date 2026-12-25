@@ -1,0 +1,4 @@
+CREATE FUNCTION public.technical_customer_plants() RETURNS SETOF public.plants LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public AS $$ SELECT p.* FROM public.plants p WHERE public.owns_technical_plant(p.id) ORDER BY p.name,p.id $$;
+REVOKE ALL ON FUNCTION public.technical_customer_plants() FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.technical_customer_plants() TO authenticated,service_role;
+ALTER POLICY "owners raise support" ON public.technical_support_requests WITH CHECK(public.owns_technical_plant(plant_id) AND raised_by=(SELECT auth.uid()));
+ALTER POLICY "own support alerts" ON public.customer_support_notifications USING((SELECT public.is_approved((SELECT auth.uid()))) AND user_id=(SELECT auth.uid())) WITH CHECK((SELECT public.is_approved((SELECT auth.uid()))) AND user_id=(SELECT auth.uid()));

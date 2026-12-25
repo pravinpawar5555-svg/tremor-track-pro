@@ -1,3 +1,4 @@
+import { CustomerSupport } from "@/components/console/CustomerSupport";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, MapPin, Phone, Trash2 } from "lucide-react";
@@ -101,6 +102,7 @@ export const Route = createFileRoute("/_authenticated/execution")({
       "status",
       "span",
       "action",
+      "request",
     ] as const)
       if (typeof s[key] === "string" && s[key]) out[key] = s[key] as string;
     if (s["add"] === "visit" || s["add"] === "lead") out.add = s["add"];
@@ -129,7 +131,7 @@ export const Route = createFileRoute("/_authenticated/execution")({
   component: ExecutionPage,
 });
 
-type Tab = "overview" | "daily" | "history" | "leads" | "schedule" | "jobs" | "visits" | "team";
+type Tab = "overview" | "daily" | "history" | "leads" | "schedule" | "jobs" | "visits" | "team" | "customers" | "support" | "allocation";
 const iso = (v: string | null | undefined) => v ?? undefined;
 const closed = (s: ExecStatus) => s === "completed" || s === "cancelled";
 
@@ -200,6 +202,9 @@ function ExecutionPage() {
   const navigateTab = Route.useNavigate();
   const defaultTab = search.add === "visit" ? "visits" : manager ? "overview" : "daily";
   const tab: Tab = [
+    "customers",
+    "support",
+    "allocation",
     "overview",
     "daily",
     "history",
@@ -269,6 +274,9 @@ function ExecutionPage() {
   const tabs: { v: Tab; label: string }[] = [
     { v: "overview", label: "Overview" },
     { v: "daily", label: "Daily Work" },
+    { v: "customers", label: "My Customers" },
+    { v: "support", label: "Support Requests" },
+    ...(manager ? [{ v: "allocation" as Tab, label: "Customer Allocation" }] : []),
     { v: "jobs", label: `Jobs (${visible.length})` },
     { v: "schedule", label: "Schedule" },
     { v: "visits", label: `Site Visits (${visitsMonth})` },
@@ -302,7 +310,7 @@ function ExecutionPage() {
                 ? "Assigned jobs"
                 : tab === "visits"
                   ? "Site visits"
-                  : tab === "team"
+                  : tab === "customers" ? "My Customers" : tab === "support" ? "Support Requests" : tab === "allocation" ? "Customer Allocation" : tab === "team"
                     ? "Execution team"
                     : "Execution leads"}
           </h1>
@@ -367,6 +375,7 @@ function ExecutionPage() {
               onVisit={setQuickVisit}
             />
           ) : null}
+          {["customers","support","allocation"].includes(tab) && (tab !== "allocation" || manager) ? <CustomerSupport key={`${tab}:${search.request||""}`} mode={tab as "customers" | "support" | "allocation"} requestId={search.request||""} /> : null}
           {tab === "leads" ? (
             <JobsList
               jobs={visible.filter((j) => j.status === "lead" || j.status === "planning")}

@@ -140,6 +140,57 @@ export type Database = {
           },
         ]
       }
+      customer_allocation_history: {
+        Row: {
+          backup_engineer_id: string | null
+          backup_from: string | null
+          backup_to: string | null
+          changed_at: string
+          changed_by: string
+          effective_date: string
+          id: string
+          new_engineer_id: string | null
+          plant_id: string
+          previous_engineer_id: string | null
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          backup_engineer_id?: string | null
+          backup_from?: string | null
+          backup_to?: string | null
+          changed_at?: string
+          changed_by: string
+          effective_date: string
+          id?: string
+          new_engineer_id?: string | null
+          plant_id: string
+          previous_engineer_id?: string | null
+          reason: string
+        }
+        Update: {
+          backup_engineer_id?: string | null
+          backup_from?: string | null
+          backup_to?: string | null
+          changed_at?: string
+          changed_by?: string
+          effective_date?: string
+          id?: string
+          new_engineer_id?: string | null
+          plant_id?: string
+          previous_engineer_id?: string | null
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_allocation_history_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_communications: {
         Row: {
           action_required: boolean
@@ -172,7 +223,10 @@ export type Database = {
           related_report_id: string
           related_ticket_id: string
           related_visit_id: string
+          responsible_execution_id: string | null
+          shared_technical: boolean
           subject: string
+          successful_contact: boolean
           updated_at: string
           updated_by: string
         }
@@ -208,7 +262,10 @@ export type Database = {
           related_report_id?: string
           related_ticket_id?: string
           related_visit_id?: string
+          responsible_execution_id?: string | null
+          shared_technical?: boolean
           subject?: string
+          successful_contact?: boolean
           updated_at?: string
           updated_by?: string
         }
@@ -243,11 +300,22 @@ export type Database = {
           related_report_id?: string
           related_ticket_id?: string
           related_visit_id?: string
+          responsible_execution_id?: string | null
+          shared_technical?: boolean
           subject?: string
+          successful_contact?: boolean
           updated_at?: string
           updated_by?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "customer_communications_responsible_execution_id_fkey"
+            columns: ["responsible_execution_id"]
+            isOneToOne: false
+            referencedRelation: "execution_engineers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       customer_contacts: {
         Row: {
@@ -308,6 +376,52 @@ export type Database = {
             columns: ["plant_id"]
             isOneToOne: false
             referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_support_notifications: {
+        Row: {
+          created_at: string
+          id: string
+          plant_id: string
+          request_id: string | null
+          seen_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          plant_id: string
+          request_id?: string | null
+          seen_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          plant_id?: string
+          request_id?: string | null
+          seen_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_support_notifications_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_support_notifications_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "technical_support_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -1683,14 +1797,20 @@ export type Database = {
           amc_end: string | null
           amc_start: string | null
           assets: number
+          backup_from: string | null
+          backup_to: string | null
           branch_id: string
           category: string
           contact: string
+          contact_cycle_days: number | null
+          contact_cycle_start: string | null
           contact_phone: string
           created_at: string
           customer: string
           demo_removed_date: string | null
           engineer_id: string
+          execution_backup_id: string | null
+          execution_spoc_id: string | null
           frequencies: string[]
           id: string
           lifecycle_history: NonNullable<Json>
@@ -1710,14 +1830,20 @@ export type Database = {
           amc_end?: string | null
           amc_start?: string | null
           assets?: number
+          backup_from?: string | null
+          backup_to?: string | null
           branch_id?: string
           category?: string
           contact?: string
+          contact_cycle_days?: number | null
+          contact_cycle_start?: string | null
           contact_phone?: string
           created_at?: string
           customer?: string
           demo_removed_date?: string | null
           engineer_id?: string
+          execution_backup_id?: string | null
+          execution_spoc_id?: string | null
           frequencies?: string[]
           id: string
           lifecycle_history?: NonNullable<Json>
@@ -1736,14 +1862,20 @@ export type Database = {
           amc_end?: string | null
           amc_start?: string | null
           assets?: number
+          backup_from?: string | null
+          backup_to?: string | null
           branch_id?: string
           category?: string
           contact?: string
+          contact_cycle_days?: number | null
+          contact_cycle_start?: string | null
           contact_phone?: string
           created_at?: string
           customer?: string
           demo_removed_date?: string | null
           engineer_id?: string
+          execution_backup_id?: string | null
+          execution_spoc_id?: string | null
           frequencies?: string[]
           id?: string
           lifecycle_history?: NonNullable<Json>
@@ -1758,7 +1890,22 @@ export type Database = {
           sales_followup_date?: string | null
           vibassist?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "plants_execution_backup_id_fkey"
+            columns: ["execution_backup_id"]
+            isOneToOne: false
+            referencedRelation: "execution_engineers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plants_execution_spoc_id_fkey"
+            columns: ["execution_spoc_id"]
+            isOneToOne: false
+            referencedRelation: "execution_engineers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -2291,6 +2438,154 @@ export type Database = {
           },
         ]
       }
+      technical_support_events: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_name: string
+          attachment_path: string
+          created_at: string
+          engineer_id: string | null
+          follow_up_date: string | null
+          id: string
+          next_action: string
+          remarks: string
+          request_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          actor_name: string
+          attachment_path?: string
+          created_at?: string
+          engineer_id?: string | null
+          follow_up_date?: string | null
+          id?: string
+          next_action?: string
+          remarks?: string
+          request_id: string
+          status: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_name?: string
+          attachment_path?: string
+          created_at?: string
+          engineer_id?: string | null
+          follow_up_date?: string | null
+          id?: string
+          next_action?: string
+          remarks?: string
+          request_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "technical_support_events_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "technical_support_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      technical_support_requests: {
+        Row: {
+          acknowledged_at: string | null
+          affected: NonNullable<Json>
+          assigned_at: string | null
+          assigned_engineer_id: string | null
+          closed_at: string | null
+          created_at: string
+          description: string
+          expected_action: string
+          first_action_at: string | null
+          follow_up_date: string | null
+          id: string
+          issue_category: string
+          next_action: string
+          plant_id: string
+          priority: string
+          raised_by: string
+          required_by: string | null
+          resolution: string
+          resolved_at: string | null
+          status: string
+          updated_at: string
+          verified_at: string | null
+          verifier_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          affected?: NonNullable<Json>
+          assigned_at?: string | null
+          assigned_engineer_id?: string | null
+          closed_at?: string | null
+          created_at?: string
+          description: string
+          expected_action?: string
+          first_action_at?: string | null
+          follow_up_date?: string | null
+          id: string
+          issue_category: string
+          next_action?: string
+          plant_id: string
+          priority?: string
+          raised_by?: string
+          required_by?: string | null
+          resolution?: string
+          resolved_at?: string | null
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+          verifier_id?: string | null
+        }
+        Update: {
+          acknowledged_at?: string | null
+          affected?: NonNullable<Json>
+          assigned_at?: string | null
+          assigned_engineer_id?: string | null
+          closed_at?: string | null
+          created_at?: string
+          description?: string
+          expected_action?: string
+          first_action_at?: string | null
+          follow_up_date?: string | null
+          id?: string
+          issue_category?: string
+          next_action?: string
+          plant_id?: string
+          priority?: string
+          raised_by?: string
+          required_by?: string | null
+          resolution?: string
+          resolved_at?: string | null
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+          verifier_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "technical_support_requests_assigned_engineer_id_fkey"
+            columns: ["assigned_engineer_id"]
+            isOneToOne: false
+            referencedRelation: "execution_engineers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "technical_support_requests_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tickets: {
         Row: {
           analysis: NonNullable<Json>
@@ -2511,6 +2806,25 @@ export type Database = {
     }
     Functions: {
       actor_name: { Args: Record<PropertyKey, never>; Returns: string }
+      allocate_customers: {
+        Args: {
+          p_effective: string
+          p_reason: string
+          p_rows: Json
+          p_transfer_followups?: boolean
+          p_transfer_support?: boolean
+        }
+        Returns: number
+      }
+      assign_technical_support: {
+        Args: { p_engineer?: string; p_id: string; p_reason: string }
+        Returns: undefined
+      }
+      can_read_support: { Args: { p_id: string }; Returns: boolean }
+      complete_technical_followup: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       execution_field_summary: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -2547,14 +2861,206 @@ export type Database = {
       is_exec_engineer_id: { Args: { _id: string }; Returns: boolean }
       my_exec_ids: { Args: { _uid: string }; Returns: string[] }
       my_person_ids: { Args: { _uid: string }; Returns: string[] }
+      owns_technical_plant: { Args: { p_id: string }; Returns: boolean }
       perm_level: {
         Args: { _action: string; _module: string; _uid: string }
         Returns: string
       }
       person_domain: { Args: { _id: string }; Returns: string }
+      record_technical_communication: {
+        Args: { p_data: Json }
+        Returns: {
+          action_required: boolean
+          actions: NonNullable<Json>
+          attachment_links: string
+          comm_date: string
+          comm_time: string
+          comm_type: string
+          contact_email: string
+          contact_number: string
+          contact_person: string
+          created_at: string
+          created_by: string
+          customer_comments: string
+          customer_commitment: string
+          discussion_summary: string
+          fm_representative: string
+          fm_response: string
+          follow_up_owner: string
+          follow_up_status: string
+          history: NonNullable<Json>
+          id: string
+          internal_note: string
+          linked_reminder_id: string
+          linked_task_id: string
+          mode: string
+          next_follow_up_date: string | null
+          participants: string
+          plant_id: string
+          related_report_id: string
+          related_ticket_id: string
+          related_visit_id: string
+          responsible_execution_id: string | null
+          shared_technical: boolean
+          subject: string
+          successful_contact: boolean
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "customer_communications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       review_user: {
         Args: { _approve: boolean; _user_id: string }
         Returns: undefined
+      }
+      support_action_once: {
+        Args: {
+          p_action?: string
+          p_attachment?: string
+          p_follow_up?: string
+          p_id: string
+          p_key: string
+          p_next?: string
+          p_remarks: string
+          p_status: string
+        }
+        Returns: {
+          acknowledged_at: string | null
+          affected: NonNullable<Json>
+          assigned_at: string | null
+          assigned_engineer_id: string | null
+          closed_at: string | null
+          created_at: string
+          description: string
+          expected_action: string
+          first_action_at: string | null
+          follow_up_date: string | null
+          id: string
+          issue_category: string
+          next_action: string
+          plant_id: string
+          priority: string
+          raised_by: string
+          required_by: string | null
+          resolution: string
+          resolved_at: string | null
+          status: string
+          updated_at: string
+          verified_at: string | null
+          verifier_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "technical_support_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      support_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
+      support_notify: {
+        Args: {
+          p_extra?: string
+          p_plant: string
+          p_request: string
+          p_title: string
+        }
+        Returns: undefined
+      }
+      technical_customer_plants: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amc_end: string | null
+          amc_start: string | null
+          assets: number
+          backup_from: string | null
+          backup_to: string | null
+          branch_id: string
+          category: string
+          contact: string
+          contact_cycle_days: number | null
+          contact_cycle_start: string | null
+          contact_phone: string
+          created_at: string
+          customer: string
+          demo_removed_date: string | null
+          engineer_id: string
+          execution_backup_id: string | null
+          execution_spoc_id: string | null
+          frequencies: string[]
+          id: string
+          lifecycle_history: NonNullable<Json>
+          lifecycle_note: string
+          location: string
+          machines: number
+          name: string
+          node_x: number
+          node6: number
+          operational_status: string
+          sales_engineer_id: string
+          sales_followup_date: string | null
+          vibassist: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "plants"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      technical_support_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          status: string
+        }[]
+      }
+      update_technical_support: {
+        Args: {
+          p_action?: string
+          p_attachment?: string
+          p_follow_up?: string
+          p_id: string
+          p_next?: string
+          p_remarks: string
+          p_status: string
+        }
+        Returns: {
+          acknowledged_at: string | null
+          affected: NonNullable<Json>
+          assigned_at: string | null
+          assigned_engineer_id: string | null
+          closed_at: string | null
+          created_at: string
+          description: string
+          expected_action: string
+          first_action_at: string | null
+          follow_up_date: string | null
+          id: string
+          issue_category: string
+          next_action: string
+          plant_id: string
+          priority: string
+          raised_by: string
+          required_by: string | null
+          resolution: string
+          resolved_at: string | null
+          status: string
+          updated_at: string
+          verified_at: string | null
+          verifier_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "technical_support_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       user_domain: { Args: { _uid: string }; Returns: string }
     }

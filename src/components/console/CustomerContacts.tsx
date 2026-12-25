@@ -1,3 +1,4 @@
+import { PlantSpocLabel } from "./CustomerSupport";
 import { useState } from "react";
 import { Download, Mail, MessageCircle, Pencil, Phone, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -72,7 +73,7 @@ export function CustomerContacts({ plantId }: { plantId?: string | undefined }) 
             const wa = c.phone.replace(/\D/g, "");
             const icon = "inline-flex size-8 items-center justify-center rounded-md border border-line text-signal hover:bg-signal/10";
             return <tr key={c.id} className={`border-t border-line align-top ${c.active ? "" : "opacity-60"}`}>
-              <td className="px-3 py-2"><div className="truncate font-medium" title={c.name}>{c.name}</div><div className="truncate text-xs text-mute">{c.position || "—"}</div><div className="mt-0.5 flex gap-2 text-[11px]">{c.is_primary && <span className="text-sev-low">Primary</span>}{!c.active && <span className="text-mute">Inactive</span>}</div><div className="truncate text-xs text-mute md:hidden">{p?.name}{c.department ? ` · ${c.department}` : ""}</div></td>
+              <td className="px-3 py-2"><div className="truncate font-medium" title={c.name}>{c.name}</div><div className="truncate text-xs text-mute">{c.position || "—"}</div><div className="mt-0.5 flex gap-2 text-[11px]">{c.is_primary && <span className="text-sev-low">Primary</span>}{!c.active && <span className="text-mute">Inactive</span>}</div><div className="mt-1"><PlantSpocLabel id={c.plant_id}/></div><div className="truncate text-xs text-mute md:hidden">{p?.name}{c.department ? ` · ${c.department}` : ""}</div></td>
               <td className="hidden px-3 py-2 md:table-cell"><div className="truncate" title={p?.name}>{p?.name ?? "—"}</div><div className="truncate text-xs text-mute">{p?.customer}</div></td>
               <td className="hidden px-3 py-2 lg:table-cell"><div className="truncate">{c.department || "—"}</div><div className="truncate text-xs text-mute">{c.area}</div></td>
               <td className="hidden px-3 py-2 md:table-cell"><div className="truncate">{c.phone || "—"}</div><div className="truncate text-xs text-mute" title={c.email ?? ""}>{c.email}</div></td>

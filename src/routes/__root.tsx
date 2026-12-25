@@ -147,6 +147,7 @@ function RootComponent() {
       if (event === "SIGNED_OUT") {
         endSession(); setDomain(null); setExecutionIdentity(null);
         queryClient.removeQueries({ queryKey: ["customer-contacts"] });
+        for (const key of ["customer-support","support-notifications"]) void queryClient.cancelQueries({queryKey:[key]}).then(()=>queryClient.removeQueries({queryKey:[key]}));
         void queryClient.cancelQueries({ queryKey: ["execution-field"] }).then(() => {
           queryClient.removeQueries({ queryKey: ["execution-field"] });
         });

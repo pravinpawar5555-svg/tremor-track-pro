@@ -96,12 +96,15 @@ export function ExecutionMobileNav({
           <div className="mt-4 grid gap-2">
             {[
               { tab: "daily", label: "Daily Work" },
+              { tab: "customers", label: "My Customers" },
+              { tab: "support", label: "Support Requests" },
               { tab: "visits", label: "Site Visits" },
               { tab: "leads", label: "Execution Leads" },
               ...(manager
                 ? [
                     { tab: "overview", label: "Execution Control Center" },
                     { tab: "team", label: "Execution Team" },
+                    { tab: "allocation", label: "Customer Allocation" },
                   ]
                 : []),
             ].map((item) => (

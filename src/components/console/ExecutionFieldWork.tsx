@@ -1,3 +1,5 @@
+import { CustomerTodayShortcuts, CustomerCoverageSummary } from "./CustomerSupport";
+import { useCustomerSupport, technicalWorkEntries } from "@/lib/customer-support";
 import { useEffect, useMemo, useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -73,6 +75,7 @@ export interface FieldSearch {
   status?: string;
   span?: string;
   action?: string;
+  request?: string;
 }
 type Mode = "overview" | "daily" | "history" | "planner";
 const locations = { site: "Site", office: "Office", remote: "Remote", travel: "Travel" };
@@ -124,6 +127,7 @@ export function ExecutionFieldWork({
   const from = bounds[0] || date,
     to = bounds[1] || date;
   const field = useFieldWork(user.id, from, to);
+  const technical = useCustomerSupport(user.id, manager);
   const engineer = manager ? search.engineer || "all" : mine?.id || "unlinked";
   const [editing, setEditing] = useState<FieldActivity | null>(null),
     [submitting, setSubmitting] = useState(false),
@@ -157,12 +161,12 @@ export function ExecutionFieldWork({
       ));
   const entries = useMemo(
     () =>
-      mode === "history" || (mode === "overview" && from !== to)
+      [...technicalWorkEntries(technical.comms,technical.events,technical.requests).filter(e=>e.date>=from&&e.date<=to), ...(mode === "history" || (mode === "overview" && from !== to)
         ? historyEntries(field.activities, ex.siteVisits, ex.jobs, ex.updates).filter(
             (e) => e.date >= from && e.date <= to,
           )
-        : dailyEntries(date, field.activities, ex.siteVisits, ex.jobs, ex.updates),
-    [mode, date, from, to, field.activities, ex.siteVisits, ex.jobs, ex.updates],
+        : dailyEntries(date, field.activities, ex.siteVisits, ex.jobs, ex.updates))],
+    [mode, date, from, to, field.activities, ex.siteVisits, ex.jobs, ex.updates,technical.comms,technical.events,technical.requests],
   );
   const shown = entries.filter(matches);
   const dayEntries = entries.filter((e) => engineer === "all" || e.engineerIds.includes(engineer));
@@ -179,7 +183,9 @@ export function ExecutionFieldWork({
     else if (entry.source === "visit") {
       const visit = ex.siteVisits.find((v) => v.id === entry.sourceId);
       if (visit) onVisit(visit);
-    } else onJob(entry.sourceId);
+    } else if(entry.source === "support") onSearch({tab:"support",request:entry.sourceId});
+    else if(entry.source === "communication") onSearch({tab:"customers",customer:plantOf(entry.plantId)?.name||""});
+    else onJob(entry.sourceId);
   };
   const setFilter = (value: Partial<FieldSearch>) => {
     setPage(1);
@@ -402,6 +408,8 @@ export function ExecutionFieldWork({
   }
   return (
     <div className="grid min-w-0 gap-4">
+      <CustomerTodayShortcuts />
+      {mode === "overview" && manager ? <CustomerCoverageSummary /> : null}
       {!online ? (
         <div role="status" className="rounded-xl bg-sev-medium/10 p-3 text-sm text-sev-medium">
           Offline — unsaved forms stay on this device. Reconnect before saving or submitting.

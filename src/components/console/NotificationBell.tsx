@@ -1,5 +1,6 @@
+import { useSupportNotifications } from "@/lib/customer-support";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -17,6 +18,8 @@ const hhmm = () => {
 
 export function NotificationBell({ executionContent }: { executionContent?: ReactNode }) {
   const data = useData();
+  const {user}=getRouteApi("/_authenticated").useRouteContext();
+  const support=useSupportNotifications(user.id);
   const dw = useDailyWork();
   const me = data.currentUserId;
   const [tick, setTick] = useState(0);
@@ -86,7 +89,7 @@ export function NotificationBell({ executionContent }: { executionContent?: Reac
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chats, me]);
-  const total = notes.length + chats.length;
+  const total = notes.length + chats.length + support.notes.length;
 
   const shown = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -142,6 +145,7 @@ export function NotificationBell({ executionContent }: { executionContent?: Reac
       >
         <div className="border-b border-line px-3 py-2 text-sm font-semibold">Notifications</div>
         {executionContent}
+        {support.notes.length ? <div className="border-b border-line p-3"><div className="label-caps">Customer technical support</div>{support.notes.map(n=><div key={n.id} className="border-t border-line py-2"><Link to="/discussions" search={{support:n.request_id||"queue"}} className="block min-h-12 text-sm text-signal">{n.title}</Link><button className="text-xs text-mute" onClick={()=>void support.seen(n.id)}>Mark seen</button></div>)}</div> : null}
         {chats.length ? (
           <>
             <div className="label-caps px-3 pt-2">Unread messages</div>

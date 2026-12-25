@@ -38,6 +38,8 @@ export interface Plant {
   salesEngineerId?: string;
   contactPhone: string;
   engineerId: string;
+  executionSpocId?: string;
+  executionBackupId?: string;
   /** Customer category: order (paying) or demo (trial). */
   category: CustomerCategory;
   /** AMC contract start / end dates (YYYY-MM-DD). */
@@ -585,6 +587,8 @@ const rowToPlant = (r: any): Plant => ({
   contact: r.contact ?? "",
   contactPhone: r.contact_phone ?? "",
   engineerId: r.engineer_id ?? "",
+  executionSpocId: r.execution_spoc_id ?? "",
+  executionBackupId: r.execution_backup_id ?? "",
   category: r.category === "demo" ? "demo" : "order",
   branchId: r.branch_id ?? "",
   salesEngineerId: r.sales_engineer_id ?? "",

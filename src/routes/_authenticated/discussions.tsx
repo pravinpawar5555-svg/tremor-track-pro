@@ -1,3 +1,4 @@
+import { CustomerSupport } from "@/components/console/CustomerSupport";
 import { CustomerComms } from "@/components/console/CustomerComms";
 import { MachineAnalysisSection, MachinePicker, useKnownPlantMachines, type PickedMachine } from "@/components/console/TicketAnalysis";
 import { analysisRows, blankAnalysis } from "@/lib/ticket-analysis";
@@ -64,7 +65,8 @@ import {
 } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/discussions")({
-  validateSearch: (s: Record<string, unknown>): { unread?: boolean | undefined; thread?: string | undefined; tickets?: boolean | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { unread?: boolean | undefined; thread?: string | undefined; tickets?: boolean | undefined; support?: string | undefined } => ({
+    support: typeof s["support"] === "string" ? s["support"] : undefined,
     unread: s["unread"] ? true : undefined,
     tickets: s["tickets"] ? true : undefined,
     thread: typeof s["thread"] === "string" ? s["thread"] : undefined,
@@ -111,7 +113,7 @@ function DiscussionsPage() {
   const team = analystsOf(data);
   const tk = ticketKpis(data, meId);
 
-  const [tab, setTab] = useState<"tickets" | "plants" | "comms">(exec ? "plants" : "tickets");
+  const [tab, setTab] = useState<"tickets" | "plants" | "comms" | "support">(Route.useSearch().support ? "support" : exec ? "plants" : "tickets");
   const [statusFilter, setStatusFilter] = useState<TicketFilter>(DEFAULT_TICKET_FILTER);
   const [plantFilter, setPlantFilter] = useState("all");
   const [catFilter, setCatFilter] = useState<"total" | CustomerCategory>("total");
@@ -324,7 +326,8 @@ function DiscussionsPage() {
         </Panel>
       ) : null}
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant={tab === "support" ? "solid" : "outline"} onClick={() => setTab("support")}>Technical Support Requests</Button>
         {!exec && (
           <Button variant={tab === "tickets" ? "solid" : "outline"} onClick={() => setTab("tickets")}>
             Tickets
@@ -340,7 +343,7 @@ function DiscussionsPage() {
         )}
       </div>
 
-      {tab === "comms" ? <CustomerComms /> : (
+      {tab === "support" ? <CustomerSupport mode="support" requestId={Route.useSearch().support||""} /> : tab === "comms" ? <CustomerComms /> : (
 
       <div className="mt-3 grid items-start gap-4 xl:grid-cols-[20rem_1fr]">
         {tab === "tickets" ? (

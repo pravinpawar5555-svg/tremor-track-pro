@@ -1,3 +1,4 @@
+import { PlantSpocLabel } from "./CustomerSupport";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ChevronRight, Download, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
@@ -81,6 +82,7 @@ function Body({ plant }: { plant: Plant }) {
     <>
       <SheetHeader>
         <SheetTitle className="pr-8 text-left text-base sm:text-lg"><span className="block truncate">{plant.name}</span><span className="block text-xs font-normal text-mute">Technical register</span></SheetTitle>
+        <PlantSpocLabel id={plant.id}/>
         <p className="text-xs text-mute">{plant.customer}{plant.location ? ` · ${plant.location}` : ""}</p>
       </SheetHeader>
       <div className="sticky -top-3 z-30 -mx-3 bg-background px-3 pb-1 pt-2 sm:-top-6 sm:mx-0 sm:px-0">

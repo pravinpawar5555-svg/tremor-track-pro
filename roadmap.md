@@ -1,3 +1,9 @@
+# Customer ownership & technical support integration
+- [ ] Protected independent SPOC/backup allocation, reviewed 37-name mapping and append-only history; no credential import.
+- [ ] My Customers, shared technical communication, configurable contact cycles, support lifecycle and private attachments.
+- [ ] Cross-team in-app alerts, Today/history/summary integration, manager coverage and scoped CSV/Excel exports.
+- [ ] Regression, live role/save/reload/lifecycle/export and desktop/mobile checks; leave unconfirmed allocation rows unsaved.
+
 # Execution access review
 - [x] Tighten Execution role, assignment and child-record access; prevent cross-job updates/history, cross-role broad-access bypass and unauthorized staff-identity lookup without changing real records.
 - [x] Clear Execution records on account changes/sign-out and discard prior-account late reads/saves; missing engineer identities no longer receive manager controls. All 209 regression tests pass.

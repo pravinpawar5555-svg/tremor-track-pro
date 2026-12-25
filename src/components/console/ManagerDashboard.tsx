@@ -1,3 +1,4 @@
+import { CustomerCoverageSummary } from "./CustomerSupport";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Activity, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileWarning, Handshake, MessageSquare, Search, ShieldAlert, Users, Wrench, type LucideIcon, X } from "lucide-react";
@@ -484,6 +485,7 @@ function Execution({ m, period }: { m: Model; period: Period }) {
 
   return (
     <>
+      <CustomerCoverageSummary />
       <div className="mb-3 flex justify-end">
         <Select className="w-52" value={eng} onChange={(e) => setEng(e.target.value)} aria-label="Execution Engineer">
           <option value="all">All Execution Engineers</option>
