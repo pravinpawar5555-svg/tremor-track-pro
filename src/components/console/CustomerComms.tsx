@@ -1,3 +1,4 @@
+import { SupportFile } from "./CustomerSupport";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -353,7 +354,7 @@ export function CustomerComms() {
                         {c.attachments ? (
                           <div className="md:col-span-2">
                             <div className="label-caps">Attachments</div>
-                            {c.attachments.split(/\s+/).filter(Boolean).map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" className="block truncate text-xs text-signal">{u}</a>)}
+                            {c.attachments.startsWith("support-file:") ? <SupportFile request={c.id} uid="" value={c.attachments.slice(13)} /> : c.attachments.split(/\s+/).filter(Boolean).map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" className="block truncate text-xs text-signal">{u}</a>)}
                           </div>
                         ) : null}
                         {ticket || visit || report || task || c.reminderId ? (

@@ -375,7 +375,7 @@ function ExecutionPage() {
               onVisit={setQuickVisit}
             />
           ) : null}
-          {["customers","support","allocation"].includes(tab) && (tab !== "allocation" || manager) ? <CustomerSupport key={`${tab}:${search.request||""}`} mode={tab as "customers" | "support" | "allocation"} requestId={search.request||""} /> : null}
+          {["customers","support","allocation"].includes(tab) && (tab !== "allocation" || manager) ? <CustomerSupport key={`${tab}:${search.request||""}:${search.engineer||""}:${search.customer||""}:${search.status||""}`} mode={tab as "customers" | "support" | "allocation"} requestId={search.request||""} initialEngineer={search.engineer||"all"} initialQuery={search.customer||""} initialStatus={search.status||"all"} /> : null}
           {tab === "leads" ? (
             <JobsList
               jobs={visible.filter((j) => j.status === "lead" || j.status === "planning")}

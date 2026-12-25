@@ -1803,6 +1803,7 @@ export type Database = {
           category: string
           contact: string
           contact_cycle_days: number | null
+          contact_cycle_monthly: boolean
           contact_cycle_start: string | null
           contact_phone: string
           created_at: string
@@ -1836,6 +1837,7 @@ export type Database = {
           category?: string
           contact?: string
           contact_cycle_days?: number | null
+          contact_cycle_monthly?: boolean
           contact_cycle_start?: string | null
           contact_phone?: string
           created_at?: string
@@ -1868,6 +1870,7 @@ export type Database = {
           category?: string
           contact?: string
           contact_cycle_days?: number | null
+          contact_cycle_monthly?: boolean
           contact_cycle_start?: string | null
           contact_phone?: string
           created_at?: string
@@ -2820,6 +2823,10 @@ export type Database = {
         Args: { p_engineer?: string; p_id: string; p_reason: string }
         Returns: undefined
       }
+      can_read_shared_communication: {
+        Args: { p_id: string }
+        Returns: boolean
+      }
       can_read_support: { Args: { p_id: string }; Returns: boolean }
       complete_technical_followup: {
         Args: { p_id: string }
@@ -2961,6 +2968,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      support_file_unused: { Args: { p_path: string }; Returns: boolean }
       support_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
       support_notify: {
         Args: {
@@ -2971,6 +2979,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      support_permission: { Args: { p_action: string }; Returns: boolean }
       technical_customer_plants: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2983,6 +2992,7 @@ export type Database = {
           category: string
           contact: string
           contact_cycle_days: number | null
+          contact_cycle_monthly: boolean
           contact_cycle_start: string | null
           contact_phone: string
           created_at: string

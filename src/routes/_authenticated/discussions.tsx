@@ -106,6 +106,7 @@ const emptyTicket = {
 
 function DiscussionsPage() {
   const data = useData();
+  const search = Route.useSearch();
   const exec = useDomain() === "execution";
   const me = currentUser(data);
   const meId = me?.id ?? "";
@@ -113,7 +114,7 @@ function DiscussionsPage() {
   const team = analystsOf(data);
   const tk = ticketKpis(data, meId);
 
-  const [tab, setTab] = useState<"tickets" | "plants" | "comms" | "support">(Route.useSearch().support ? "support" : exec ? "plants" : "tickets");
+  const [tab, setTab] = useState<"tickets" | "plants" | "comms" | "support">(search.support ? "support" : exec ? "plants" : "tickets");
   const [statusFilter, setStatusFilter] = useState<TicketFilter>(DEFAULT_TICKET_FILTER);
   const [plantFilter, setPlantFilter] = useState("all");
   const [catFilter, setCatFilter] = useState<"total" | CustomerCategory>("total");
@@ -172,7 +173,6 @@ function DiscussionsPage() {
   }, [thread, meId, msgs.length]);
 
   // Deep link: ?thread=... or ?unread=1 opens the newest unread conversation.
-  const search = Route.useSearch();
   const [jumped, setJumped] = useState(false);
   useEffect(() => {
     if (jumped || !meId) return;
@@ -343,7 +343,7 @@ function DiscussionsPage() {
         )}
       </div>
 
-      {tab === "support" ? <CustomerSupport mode="support" requestId={Route.useSearch().support||""} /> : tab === "comms" ? <CustomerComms /> : (
+      {tab === "support" ? <CustomerSupport key={search.support||""} mode="support" requestId={search.support||""} /> : tab === "comms" ? <CustomerComms /> : (
 
       <div className="mt-3 grid items-start gap-4 xl:grid-cols-[20rem_1fr]">
         {tab === "tickets" ? (

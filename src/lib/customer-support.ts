@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -10,14 +11,14 @@ export type AllocationHistory = Database["public"]["Tables"]["customer_allocatio
 export const supportStatuses: Record<string,string> = {new:"New",acknowledged:"Acknowledged",in_progress:"In Progress",awaiting_customer:"Awaiting Customer",awaiting_hardware:"Awaiting Hardware",site_visit_required:"Site Visit Required",resolved:"Resolved — awaiting verification",closed:"Verified & Closed",reopened:"Reopened"};
 export const issueCategories = ["Sensor disconnected","Gateway disconnected","Sensor battery issue","Hardware malfunction","Sensor replacement required","Gateway replacement required","Dashboard configuration","Incorrect sensor mapping","Data not available","Machine details required","Customer coordination","Site visit required","Other technical issue"];
 export const supportActions = ["Customer contacted","Branch sales team contacted","Remote troubleshooting performed","Site visit planned","Hardware complaint registered","Sensor replacement completed","Gateway restored","Dashboard configuration completed","Awaiting customer response","Issue resolved"];
-export function nextSupportStatuses(status:string, worker:boolean, verifier:boolean) {
+export function nextSupportStatuses(status:string, worker:boolean, verifier:boolean, reopener=false) {
  const out=[status];
  if(worker) {
   if(status==="new") out.push("acknowledged");
   if(["acknowledged","in_progress","awaiting_customer","awaiting_hardware","site_visit_required","reopened"].includes(status)) out.push("in_progress","awaiting_customer","awaiting_hardware","site_visit_required","resolved");
  }
  if(verifier && status==="resolved") out.push("closed","reopened");
- if(verifier && status==="closed") out.push("reopened");
+ if((verifier||reopener) && ["closed","resolved"].includes(status)) out.push("reopened");
  return [...new Set(out)];
 }
 export function supportUpdateError(status:string, remarks:string, next:string, followup:string) {
@@ -26,11 +27,11 @@ export function supportUpdateError(status:string, remarks:string, next:string, f
  return null;
 }
 export const openSupport=(r:SupportRequest)=>!["closed","resolved"].includes(r.status);
-export function contactDue(p:Pick<OwnedPlant,"contact_cycle_days"|"contact_cycle_start">, last:string|undefined) {
+export function contactDue(p:Pick<OwnedPlant,"contact_cycle_days"|"contact_cycle_start"> & {contact_cycle_monthly?:boolean}, last:string|undefined) {
  if(!p.contact_cycle_days) return "";
  const date=last||p.contact_cycle_start;
  if(!date) return "";
- const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+p.contact_cycle_days);return d.toISOString().slice(0,10);
+ const d=new Date(date+"T12:00:00Z");if(p.contact_cycle_monthly){const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);const end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,end));}else d.setUTCDate(d.getUTCDate()+p.contact_cycle_days);return d.toISOString().slice(0,10);
 }
 export const normalizeCustomer=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,"");
 export const initialAllocations: {engineer:string;plants:string[]}[] = [
@@ -75,5 +76,6 @@ export function technicalWorkEntries(comms:TechnicalComm[],events:SupportEvent[]
 }
 export function useSupportNotifications(uid:string) {
  const client=useQueryClient();const q=useQuery({queryKey:["support-notifications",uid],enabled:!!uid,queryFn:async()=>{const r=await supabase.from("customer_support_notifications").select("*").is("seen_at",null).order("created_at",{ascending:false}).limit(50);if(r.error)throw r.error;return r.data;}});
+ useEffect(()=>{if(!uid)return;let timer:ReturnType<typeof setTimeout>|undefined;let subscribed=false;const refresh=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{void client.invalidateQueries({queryKey:["support-notifications",uid]});void client.invalidateQueries({queryKey:["customer-support",uid]});void client.invalidateQueries({queryKey:["execution-field",uid]});},150);};const channel=supabase.channel(`support-alerts-${uid}-${crypto.randomUUID()}`).on("postgres_changes",{event:"INSERT",schema:"public",table:"customer_support_notifications",filter:`user_id=eq.${uid}`},refresh).subscribe(state=>{if(state==="SUBSCRIBED"){if(subscribed)refresh();subscribed=true;}});return()=>{if(timer)clearTimeout(timer);void supabase.removeChannel(channel);};},[uid,client]);
  const seen=async(id:string)=>{const r=await supabase.from("customer_support_notifications").update({seen_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;await client.invalidateQueries({queryKey:["support-notifications",uid]});};return {...q,notes:q.data??[],seen};
 }

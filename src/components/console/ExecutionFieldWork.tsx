@@ -845,7 +845,7 @@ export function ExecutionFieldWork({
                             ? "Standalone activity"
                             : e.source === "visit"
                               ? "Site visit"
-                              : "Job update"}
+                              : e.source === "support" ? "Technical support" : e.source === "communication" ? "Customer communication" : "Job update"}
                         </span>
                       </td>
                       <td className="max-w-64 p-3 whitespace-pre-wrap">
@@ -1160,7 +1160,7 @@ function WorkCard({
             ? "Standalone activity"
             : e.source === "visit"
               ? "Linked site visit"
-              : "Assigned job · original record"}
+              : e.source === "support" ? "Linked technical support" : e.source === "communication" ? "Linked customer communication" : "Assigned job · original record"}
         </span>
         <Button onClick={onOpen}>
           {locked && e.source === "activity"
@@ -1169,7 +1169,7 @@ function WorkCard({
               ? "Update activity"
               : e.source === "visit"
                 ? "Open visit"
-                : "Open job"}
+                : e.source === "support" ? "Open support" : e.source === "communication" ? "Open communication" : "Open job"}
         </Button>
       </div>
     </article>

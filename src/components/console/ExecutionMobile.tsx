@@ -202,7 +202,7 @@ export function MobileActivityCard({
             ? "Daily activity"
             : e.source === "visit"
               ? "Original site visit"
-              : "Original job record"}
+              : e.source === "support" ? "Original support action" : e.source === "communication" ? "Original communication" : "Original job record"}
           {e.lastUpdate ? ` · Updated ${new Date(e.lastUpdate).toLocaleString("en-GB")}` : ""}
         </p>
       </details>
@@ -222,7 +222,7 @@ export function MobileActivityCard({
               ? "Open visit"
               : e.source === "job" || e.source === "update"
                 ? "Open job"
-                : unfinished
+                : e.source === "support" ? "Open support" : e.source === "communication" ? "Open communication" : unfinished
                   ? "Update"
                   : "View / correct"}
         </Button>

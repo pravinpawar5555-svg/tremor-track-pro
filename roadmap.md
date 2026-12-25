@@ -1,8 +1,10 @@
 # Customer ownership & technical support integration
-- [ ] Protected independent SPOC/backup allocation, reviewed 37-name mapping and append-only history; no credential import.
-- [ ] My Customers, shared technical communication, configurable contact cycles, support lifecycle and private attachments.
-- [ ] Cross-team in-app alerts, Today/history/summary integration, manager coverage and scoped CSV/Excel exports.
-- [ ] Regression, live role/save/reload/lifecycle/export and desktop/mobile checks; leave unconfirmed allocation rows unsaved.
+- [x] Protected independent SPOC/backup allocation, reviewed 37-name mapping and append-only history; no credential import.
+- [x] My Customers, shared technical communication, configurable contact cycles, support lifecycle and private attachments.
+- [x] Cross-team in-app alerts, Today/history/summary integration, manager coverage and scoped CSV/Excel exports.
+- [x] Regression, live role/save/reload/lifecycle/export and desktop/mobile checks; leave unconfirmed allocation rows unsaved.
+
+- [x] All 221 tests and build pass. Temporary manager/Execution/CS checks exercised independent allocation, monthly contact cycles, untransferred historical follow-ups, backup actions, resolution/independent verification/reopen, private file failures/retry/opening, in-app alerts, exports and Plant Master SPOC filtering at desktop/phone sizes. Temporary records and private files removed; initial real customer allocations remain manager-reviewed, not automatically applied.
 
 # Execution access review
 - [x] Tighten Execution role, assignment and child-record access; prevent cross-job updates/history, cross-role broad-access bypass and unauthorized staff-identity lookup without changing real records.

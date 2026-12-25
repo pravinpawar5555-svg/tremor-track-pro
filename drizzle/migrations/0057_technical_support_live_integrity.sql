@@ -1,0 +1,14 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE public.customer_support_notifications;
+CREATE FUNCTION public.support_equipment_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE x text; BEGIN
+ FOR x IN SELECT jsonb_array_elements_text(COALESCE(NEW.affected->'machines','[]')) LOOP IF NOT EXISTS(SELECT 1 FROM public.plant_machines WHERE id::text=x AND plant_id=NEW.plant_id) THEN RAISE EXCEPTION 'Machine must belong to this plant'; END IF; END LOOP;
+ FOR x IN SELECT jsonb_array_elements_text(COALESCE(NEW.affected->'sensors','[]')) LOOP IF NOT EXISTS(SELECT 1 FROM public.plant_sensors WHERE id::text=x AND plant_id=NEW.plant_id) THEN RAISE EXCEPTION 'Sensor must belong to this plant'; END IF; END LOOP;
+ FOR x IN SELECT jsonb_array_elements_text(COALESCE(NEW.affected->'points','[]')) LOOP IF NOT EXISTS(SELECT 1 FROM public.measurement_points WHERE id::text=x AND plant_id=NEW.plant_id) THEN RAISE EXCEPTION 'Point must belong to this plant'; END IF; END LOOP;
+ FOR x IN SELECT jsonb_array_elements_text(COALESCE(NEW.affected->'areas','[]')) LOOP IF NOT EXISTS(SELECT 1 FROM public.plant_areas WHERE id::text=x AND plant_id=NEW.plant_id) THEN RAISE EXCEPTION 'Area must belong to this plant'; END IF; END LOOP;
+ FOR x IN SELECT jsonb_array_elements_text(COALESCE(NEW.affected->'gateways','[]')) LOOP IF NOT EXISTS(SELECT 1 FROM public.plant_gateways WHERE id::text=x AND plant_id=NEW.plant_id) THEN RAISE EXCEPTION 'Gateway must belong to this plant'; END IF; END LOOP;
+ IF COALESCE(NEW.affected->>'attachment','')<>'' AND NEW.affected->>'attachment' NOT LIKE NEW.id::text||'/'||auth.uid()::text||'/%' THEN RAISE EXCEPTION 'Attachment must belong to this request and author'; END IF;
+ RETURN NEW; END $$;
+CREATE TRIGGER support_equipment_guard BEFORE INSERT ON public.technical_support_requests FOR EACH ROW EXECUTE FUNCTION public.support_equipment_guard();
+CREATE FUNCTION public.support_file_unused(p_path text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT NOT EXISTS(SELECT 1 FROM public.technical_support_events WHERE attachment_path=p_path) AND NOT EXISTS(SELECT 1 FROM public.technical_support_requests WHERE affected->>'attachment'=p_path) $$;
+REVOKE ALL ON FUNCTION public.support_equipment_guard() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.support_file_unused(text) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.support_file_unused(text) TO authenticated,service_role;
+CREATE POLICY "remove own unlinked support upload" ON storage.objects FOR DELETE TO authenticated USING(bucket_id='support-files' AND (SELECT public.is_approved((SELECT auth.uid()))) AND (storage.foldername(name))[2]=(SELECT auth.uid())::text AND public.support_file_unused(name));
