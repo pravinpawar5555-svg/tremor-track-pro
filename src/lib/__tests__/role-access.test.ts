@@ -19,6 +19,9 @@ const tabs = (m: boolean, d: Parameters<typeof navAllowed>[1]) => NAV_PATHS.filt
 
 describe("tab access per login", () => {
   it("manager sees every tab", () => expect(tabs(true, "manager")).toEqual([...NAV_PATHS]));
+  it("broad Execution permission never exposes the tab to Customer Success", () => {
+    expect(navAllowed(false, "customer_success", "/execution", [{ role: "customer_success", module: "execution", action: "view", level: "all" }])).toBe(false);
+  });
   it("customer success engineer never sees Execution, Engineers or Settings", () =>
     expect(tabs(false, "customer_success")).toEqual(["/", "/tasks", "/discussions", "/visits", "/opportunities", "/reports", "/plants", "/contacts", "/engineers", "/settings"]));
   it("execution engineer never sees Visits, Reports, Engineers or Settings", () =>
@@ -26,6 +29,12 @@ describe("tab access per login", () => {
 });
 
 describe("Execution visit and lead counts", () => {
+  it("a missing engineer identity never falls back to manager-wide records", () => {
+    const s = execScope(jobs, visits, "", TODAY);
+    expect(s.visible).toEqual([]);
+    expect(s.myVisits).toEqual([]);
+    expect(s.leadCount).toBe(0);
+  });
   it("manager counts the whole team", () => {
     const s = execScope(jobs, visits, null, TODAY);
     expect(s.visible).toHaveLength(7);

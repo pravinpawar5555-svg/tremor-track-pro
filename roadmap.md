@@ -1,3 +1,9 @@
+# Execution access review
+- [x] Tighten Execution role, assignment and child-record access; prevent cross-job updates/history, cross-role broad-access bypass and unauthorized staff-identity lookup without changing real records.
+- [x] Clear Execution records on account changes/sign-out and discard prior-account late reads/saves; missing engineer identities no longer receive manager controls. All 209 regression tests pass.
+- [x] Enforce genuine authors/save/submission/completion times and preserve advanced opportunity stages on repeated job completion. Retained live tests cover assigned/unrelated/unassigned jobs, allowed comments, denied writes/reparenting, private identity lookup, audit integrity, safe handoffs and suspended-manager staff protection; manager visibility/sign-out and Customer Success isolation also verified.
+- [x] Deep scan reviewed; eight confirmed Execution findings fixed and marked resolved. Other portal findings remain active and unchanged per user's explicit Execution-only scope; existing team directory/technical visibility and completion-confirmation rules were not narrowed. Basic checks and build pass. Temporary fixtures/profile/role removed and all cleanup counts verified zero.
+
 # Partial machine analysis publishing
 - [x] Allow completed machines to publish independently, preserve issued snapshots, and keep outstanding machines in discussion.
 - [x] Forty-two focused tests pass, including mixed-machine publishing, final reissue, preserved issued snapshots, saved chat notification and failed-save protection; temporary test data removed.

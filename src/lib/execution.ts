@@ -142,11 +142,23 @@ let archivedSiteVisits: ExecSiteVisit[] = [];
 let loaded = false;
 let loading: Promise<void> | null = null;
 let loadError = "";
+let identity: string | null = null;
+let generation = 0;
 const listeners = new Set<() => void>();
 const emit = () => {
   snapshot = { engineers, jobs, updates, activity, siteVisits, archivedSiteVisits, ready: loaded, loadError };
   listeners.forEach((l) => l());
 };
+
+/** Clear account-owned records and invalidate in-flight reads when the login changes. */
+export function setExecutionIdentity(userId: string | null) {
+  if (identity === userId) return;
+  identity = userId;
+  generation++;
+  engineers = []; jobs = []; updates = []; activity = []; siteVisits = []; archivedSiteVisits = [];
+  loaded = false; loading = null; loadError = "";
+  emit();
+}
 
 const eFrom = (r: any): ExecEngineer => ({
   id: r.id,
@@ -235,10 +247,11 @@ async function readExecutionRows(table: string, order: string) {
 }
 export async function loadExecution() {
   if (loading) return loading;
-  loading = loadExecutionSnapshot().finally(() => { loading = null; });
+  const version = generation;
+  loading = loadExecutionSnapshot(version).finally(() => { if (version === generation) loading = null; });
   return loading;
 }
-async function loadExecutionSnapshot() {
+async function loadExecutionSnapshot(version: number) {
   loadError = "";
   try {
   const [e, j, u, a, sv] = await Promise.all([
@@ -246,11 +259,12 @@ async function loadExecutionSnapshot() {
     readExecutionRows("execution_daily_updates", "work_date"), readExecutionRows("execution_activity", "created_at"),
     readExecutionRows("execution_site_visits", "visit_date"),
   ]);
+  if (version !== generation) return;
   const allSv = sv.map(svFrom);
   siteVisits = allSv.filter(v => !v.archived); archivedSiteVisits = allSv.filter(v => v.archived);
   engineers = e.map(eFrom); jobs = j.map(jFrom); updates = u.map(uFrom); activity = a.map(aFrom);
   loaded = true; emit();
-  } catch (error) { loadError = "Execution records could not be loaded."; emit(); throw error; }
+  } catch (error) { if (version !== generation) return; loadError = "Execution records could not be loaded."; emit(); throw error; }
 }
 
 export function useExecution() {
@@ -274,7 +288,9 @@ export function execEngineerName(id: string) {
 }
 
 async function log(jobId: string, text: string, byUser: string, kind: "system" | "comment" = "system") {
+  const version = generation;
   const { data, error } = await db.from("execution_activity").insert({ job_id: jobId, kind, text, by_user: byUser }).select("*");
+  if (version !== generation) return;
   if (error) return console.error("execution activity failed", error);
   const saved = data?.[0];
   if (!saved) return;
@@ -392,12 +408,14 @@ export function blankJob(createdBy: string): ExecJob {
 }
 
 export async function saveJob(next: ExecJob, prev: ExecJob | undefined, byUser: string) {
+  const version = generation;
   const { data, error } = await db.from("execution_jobs").upsert(toRow(next)).select("*").single();
   if (error) {
     console.error("execution job save failed", error);
     throw error;
   }
   if (!data) throw new Error("Saved job could not be read back. Refresh before retrying.");
+  if (version !== generation) return;
   const confirmed = jFrom(data);
   jobs = [confirmed, ...jobs.filter((j) => j.id !== next.id)];
   emit();
@@ -423,6 +441,7 @@ export async function deleteJob(id: string) {
 }
 
 export async function addDailyUpdate(u: Omit<ExecUpdate, "id" | "createdAt">, byUser: string) {
+  const version = generation;
   const row = {
     id: crypto.randomUUID(),
     job_id: u.jobId,
@@ -439,6 +458,7 @@ export async function addDailyUpdate(u: Omit<ExecUpdate, "id" | "createdAt">, by
     throw error;
   }
   if (!data) throw new Error("The saved update could not be retrieved. Refresh before trying again.");
+  if (version !== generation) return;
   updates = [...updates, uFrom(data)].sort((a, b) => a.workDate.localeCompare(b.workDate));
   emit();
   await log(u.jobId, `Daily update added for ${fmtDate(u.workDate)}`, byUser);
@@ -500,12 +520,14 @@ export async function deleteEngineer(id: string) {
 }
 
 export async function reassignJobs(fromId: string, toId: string, jobIds?: string[]) {
+  const version = generation;
   const moved = jobs.filter((j) => onJob(j, fromId) && !["completed", "cancelled"].includes(j.status) && (!jobIds || jobIds.includes(j.id)));
   if (moved.length) {
     const next = moved.map((j) => swapEngineer(j, fromId, toId));
     const { data, error } = await db.from("execution_jobs").upsert(next.map(toRow)).select("*");
     if (error) throw error;
     if (!data || data.length !== next.length) throw new Error("Reassignment could not be fully confirmed. Refresh before retrying.");
+    if (version !== generation) return;
     const confirmed: ExecJob[] = data.map(jFrom);
     jobs = jobs.map((j) => confirmed.find((n) => n.id === j.id) ?? j);
     emit();
@@ -599,6 +621,7 @@ export function blankSiteVisit(today: string, engineerId: string, createdBy: str
 }
 
 export async function saveSiteVisit(v: ExecSiteVisit) {
+  const version = generation;
   const isNew = !v.id;
   const id = v.id || crypto.randomUUID();
   const row = {
@@ -615,6 +638,7 @@ export async function saveSiteVisit(v: ExecSiteVisit) {
     throw error;
   }
   if (!saved) throw new Error("Saved visit could not be read back.");
+  if (version !== generation) return;
   const next = svFrom(saved);
   siteVisits = [next, ...siteVisits.filter((x) => x.id !== id)].sort((a, b) => (a.visitDate < b.visitDate ? 1 : -1));
   emit();

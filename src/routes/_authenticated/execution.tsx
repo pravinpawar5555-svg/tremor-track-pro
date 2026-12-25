@@ -195,7 +195,7 @@ function ExecutionPage() {
   const myName = me?.name ?? "";
   const { user } = Route.useRouteContext();
   const meExec = fieldEngineerFor(ex.engineers, user.id, data.currentUserId);
-  const mineOnly = !manager && !!meExec;
+  const mineOnly = !manager;
   const search = Route.useSearch();
   const navigateTab = Route.useNavigate();
   const defaultTab = search.add === "visit" ? "visits" : manager ? "overview" : "daily";
@@ -254,7 +254,7 @@ function ExecutionPage() {
   };
 
   const { visible, myVisits, leadCount, visitsMonth } = useMemo(
-    () => execScope(ex.jobs, ex.siteVisits, mineOnly ? meExec!.id : null, today),
+    () => execScope(ex.jobs, ex.siteVisits, mineOnly ? meExec?.id ?? "" : null, today),
     [ex.jobs, ex.siteVisits, mineOnly, meExec, today],
   );
   const open = openId ? ex.jobs.find((j) => j.id === openId) : undefined;

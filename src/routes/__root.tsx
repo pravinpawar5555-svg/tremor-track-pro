@@ -13,6 +13,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { endSession } from "@/lib/store";
+import { setExecutionIdentity } from "@/lib/execution";
+import { setDomain } from "@/lib/domain";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -142,7 +144,13 @@ function RootComponent() {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === "SIGNED_OUT") { endSession(); queryClient.removeQueries({ queryKey: ["customer-contacts"] }); }
+      if (event === "SIGNED_OUT") {
+        endSession(); setDomain(null); setExecutionIdentity(null);
+        queryClient.removeQueries({ queryKey: ["customer-contacts"] });
+        void queryClient.cancelQueries({ queryKey: ["execution-field"] }).then(() => {
+          queryClient.removeQueries({ queryKey: ["execution-field"] });
+        });
+      }
       void router.invalidate();
     });
     return () => data.subscription.unsubscribe();

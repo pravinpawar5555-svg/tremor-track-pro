@@ -10,6 +10,7 @@ export type NavPath = (typeof NAV_PATHS)[number];
 /** Which main tabs a login sees. `perms` (role access matrix from Settings) overrides the defaults when loaded. */
 export function navAllowed(manager: boolean, domain: Domain, to: string, perms?: Perm[] | null): boolean {
   if (manager) return true;
+  if (to === "/execution" && domain !== "execution") return false;
   if (to === "/settings") return true; // non-managers see only their own device controls
   const mod = PATH_MODULE[to];
   if (perms && perms.length && mod && (domain === "customer_success" || domain === "execution")) return levelOf(perms, domain, mod, "view") !== "none";
@@ -20,8 +21,8 @@ export function navAllowed(manager: boolean, domain: Domain, to: string, perms?:
 
 /** Execution screen scoping and tab counts. meExecId = the login's Execution Engineer record (null for manager). */
 export function execScope(jobs: ExecJob[], visits: ExecSiteVisit[], meExecId: string | null, today: string) {
-  const visible = meExecId ? jobs.filter((j) => onJob(j, meExecId)) : jobs;
-  const myVisits = meExecId ? visits.filter((v) => v.engineerIds.includes(meExecId)) : visits;
+  const visible = meExecId === null ? jobs : jobs.filter((j) => !!meExecId && onJob(j, meExecId));
+  const myVisits = meExecId === null ? visits : visits.filter((v) => !!meExecId && v.engineerIds.includes(meExecId));
   return {
     visible,
     myVisits,
