@@ -731,7 +731,7 @@ export function ExecutionFieldWork({
                   <Button
                     variant="solid"
                     disabled={
-                      field.submit.isPending || (!shown.length && !note.trim()) || date > today
+                      !online || field.submit.isPending || (!shown.length && !note.trim()) || date > today
                     }
                     onClick={() => setSubmitting(true)}
                   >
@@ -752,8 +752,9 @@ export function ExecutionFieldWork({
                   <div className="flex gap-2">
                     <Button
                       variant="solid"
-                      disabled={field.submit.isPending}
+                      disabled={!online || field.submit.isPending}
                       onClick={async () => {
+                        if (!online || field.submit.isPending || submission) return;
                         try {
                           await field.submit.mutateAsync({ engineer, date, note });
                           setSubmitting(false);
@@ -1080,7 +1081,7 @@ export function ExecutionFieldWork({
           onOpen={openEntry}
           onClose={() => setReviewOpen(false)}
           onSubmit={async () => {
-            if (field.submit.isPending) return;
+            if (!online || field.submit.isPending || submission || engineer === "all" || date > today) return;
             try {
               await field.submit.mutateAsync({ engineer, date, note });
               toast.success("Daily update submitted");
@@ -1236,7 +1237,9 @@ function ActivityForm({
             </div>
           ) : null}
           <p role="status" className="text-xs text-mute">
-            {online
+            {draft.storageUnavailable
+              ? "Device storage unavailable — keep this form open until you save."
+              : online
               ? "Unsaved form · device draft only until Cloud confirms your save"
               : "Offline · draft retained on this device, not saved"}
           </p>
@@ -1514,7 +1517,7 @@ function ActivityForm({
               </Button>
               {a.id && a.status !== "completed" ? (
                 <Button
-                  disabled={busy || !online}
+                  disabled={busy || uploading || !online}
                   onClick={() => {
                     try {
                       setCarryDate(nextDate());
@@ -1527,7 +1530,7 @@ function ActivityForm({
                   Carry forward
                 </Button>
               ) : null}
-              <Button onClick={onClose}>Cancel</Button>
+              <Button disabled={busy || uploading} onClick={onClose}>Cancel</Button>
             </div>
           )}
           {carry ? (
@@ -1543,7 +1546,7 @@ function ActivityForm({
                 onChange={(e) => setCarryDate(e.target.value)}
               />
               <Button
-                disabled={busy}
+                disabled={busy || uploading || !online}
                 onClick={() => {
                   try {
                     void save(carriedActivity(a, carryDate));

@@ -5,6 +5,8 @@ it("keeps private storage references, rejects traversal and allows existing atta
   const privateLink = "cloud://execution-files/11111111-1111-4111-8111-111111111111/photo.jpg";
   expect(attachmentPath(privateLink)).toBe("11111111-1111-4111-8111-111111111111/photo.jpg");
   expect(attachmentValid("cloud://execution-files/../other.jpg")).toBe(false);
+  expect(attachmentPath("cloud://execution-files/11111111-1111-4111-8111-111111111111/..")).toBeNull();
+  expect(attachmentPath("cloud://execution-files/------------------------------------/photo.jpg")).toBeNull();
   expect(attachmentValid("https://example.com/notes.pdf")).toBe(true);
   expect(
     activityError({

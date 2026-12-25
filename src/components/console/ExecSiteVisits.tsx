@@ -331,7 +331,7 @@ export function VisitForm({
     `execution-visit-draft:${data.currentUserId}:${v.id || v.visitDate}`,
     f,
     setF,
-    !!(f.notes || f.actualOutput || f.location || f.purpose),
+    JSON.stringify(f) !== JSON.stringify(v),
   );
   const set = <K extends keyof ExecSiteVisit>(k: K, val: ExecSiteVisit[K]) =>
     setF((p) => ({ ...p, [k]: val }));
@@ -359,7 +359,11 @@ export function VisitForm({
             <Button onClick={draft.clear}>Discard draft</Button>
           </div>
         ) : null}
-        {!online ? (
+        {draft.storageUnavailable ? (
+          <p role="alert" className="my-3 text-sm text-sev-medium">
+            Device storage unavailable — keep this form open until you save.
+          </p>
+        ) : !online ? (
           <p role="status" className="my-3 text-sm text-sev-medium">
             Offline — draft retained on this device. Reconnect before saving.
           </p>
@@ -633,7 +637,7 @@ export function VisitForm({
             >
               Copy WhatsApp Update
             </Button>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button disabled={busy || uploading} onClick={onClose}>Cancel</Button>
             <Button
               variant="solid"
               className={cn(step !== 3 && "hidden md:inline-flex")}

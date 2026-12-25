@@ -2,7 +2,9 @@ export const EXECUTION_FILE_PREFIX = "cloud://execution-files/";
 export function attachmentPath(value: string) {
   if (!value.startsWith(EXECUTION_FILE_PREFIX)) return null;
   const path = value.slice(EXECUTION_FILE_PREFIX.length);
-  return /^[0-9a-f-]{36}\/[a-zA-Z0-9_.-]+$/.test(path) ? path : null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(path)
+    ? path
+    : null;
 }
 export function attachmentValid(value: string) {
   return !value || /^https?:\/\//i.test(value) || !!attachmentPath(value);

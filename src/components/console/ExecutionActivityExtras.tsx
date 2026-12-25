@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { parseRecordDraft } from "@/lib/execution-drafts";
 import { Phone } from "lucide-react";
 import { useContacts } from "@/lib/contacts";
 import { useTechnical, pointSensors } from "@/lib/technical";
@@ -28,67 +29,10 @@ export function useExecutionDraft(
   setA: (a: FieldActivity) => void,
   user: string,
 ) {
-  const key = `execution-form-draft:${user}:${a.id || `${a.engineer_id}:${a.activity_date}`}`;
-  const [candidate, setCandidate] = useState<FieldActivity | null>(null);
-  const [ready, setReady] = useState(false);
-  const cleared = useRef(false);
-  const lastValue = useRef(a);
-  useEffect(() => {
-    cleared.current = false;
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const parsed = JSON.parse(raw) as FieldActivity;
-        if (
-          parsed.engineer_id === a.engineer_id &&
-          parsed.id === a.id &&
-          typeof parsed.planned_work === "string"
-        )
-          setCandidate(parsed);
-      }
-    } catch {
-      /* private-mode storage can be unavailable */
-    }
-    setReady(true);
-  }, [key]);
-  useEffect(() => {
-    if (lastValue.current !== a) {
-      cleared.current = false;
-      lastValue.current = a;
-    }
-    if (
-      !ready ||
-      candidate ||
-      cleared.current ||
-      (!a.planned_work.trim() && !a.actual_output.trim() && !a.customer_name.trim())
-    )
-      return;
-    try {
-      localStorage.setItem(key, JSON.stringify(a));
-    } catch {
-      /* storage unavailable; never pretend Cloud saved */
-    }
-  }, [a, key, ready, candidate]);
-  const clear = () => {
-    cleared.current = true;
-    setCandidate(null);
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* storage unavailable */
-    }
-  };
-  return {
-    available: !!candidate,
-    restore: () => {
-      if (candidate) {
-        setA(candidate);
-        setCandidate(null);
-        cleared.current = false;
-      }
-    },
-    clear,
-  };
+  // Keep the opening identity stable: editing dates must not move the recovery slot.
+  const opening = useRef(a);
+  const key = `execution-form-draft:${user}:${opening.current.id || `${opening.current.engineer_id}:${opening.current.activity_date}`}`;
+  return useRecordDraft(key, a, setA, JSON.stringify(a) !== JSON.stringify(opening.current));
 }
 
 export function ActivityCallFields({
@@ -358,47 +302,59 @@ export function useRecordDraft<T>(
   value: T,
   setValue: (v: T) => void,
   changed: boolean,
+  checkIdentity = true,
 ) {
-  const [candidate, setCandidate] = useState<T | null>(null),
-    [ready, setReady] = useState(false);
+  const [stored, setStored] = useState<{ key: string; candidate: T | null } | null>(null);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const cleared = useRef(false);
   const lastValue = useRef(value);
   useEffect(() => {
+    cleared.current = false;
+    let candidate: T | null = null;
+    let raw: string | null = null;
     try {
-      const raw = localStorage.getItem(key);
-      if (raw) setCandidate(JSON.parse(raw) as T);
+      raw = localStorage.getItem(key);
+      setStorageUnavailable(false);
     } catch {
-      /* private-mode storage unavailable */
+      setStorageUnavailable(true);
     }
-    setReady(true);
+    try {
+      if (raw) candidate = parseRecordDraft(JSON.parse(raw), value, checkIdentity);
+    } catch {
+      /* Malformed drafts must never break the form. */
+    }
+    setStored({ key, candidate });
   }, [key]);
+  const candidate = stored?.key === key ? stored.candidate : null;
   useEffect(() => {
     if (lastValue.current !== value) {
       cleared.current = false;
       lastValue.current = value;
     }
-    if (!ready || candidate || cleared.current || !changed) return;
+    if (stored?.key !== key || candidate || cleared.current || !changed) return;
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      setStorageUnavailable(false);
     } catch {
-      /* preserve current form even without storage */
+      setStorageUnavailable(true);
     }
-  }, [key, value, changed, ready, candidate]);
+  }, [key, value, changed, stored, candidate]);
   const clear = () => {
     cleared.current = true;
-    setCandidate(null);
+    setStored({ key, candidate: null });
     try {
       localStorage.removeItem(key);
     } catch {
-      /* no saved draft */
+      /* No saved draft. */
     }
   };
   return {
+    storageUnavailable,
     available: !!candidate,
     restore: () => {
       if (candidate) {
         setValue(candidate);
-        setCandidate(null);
+        setStored({ key, candidate: null });
         cleared.current = false;
       }
     },

@@ -392,15 +392,17 @@ export function blankJob(createdBy: string): ExecJob {
 }
 
 export async function saveJob(next: ExecJob, prev: ExecJob | undefined, byUser: string) {
-  jobs = [next, ...jobs.filter((j) => j.id !== next.id)];
-  emit();
-  const { error } = await db.from("execution_jobs").upsert(toRow(next));
+  const { data, error } = await db.from("execution_jobs").upsert(toRow(next)).select("*").single();
   if (error) {
     console.error("execution job save failed", error);
     throw error;
   }
+  if (!data) throw new Error("Saved job could not be read back. Refresh before retrying.");
+  const confirmed = jFrom(data);
+  jobs = [confirmed, ...jobs.filter((j) => j.id !== next.id)];
+  emit();
   if (prev) {
-    for (const t of diffText(prev, next)) await log(next.id, t, byUser);
+    for (const t of diffText(prev, confirmed)) await log(next.id, t, byUser);
   } else {
     await log(next.id, `Lead created (${installTypeLabel[next.installationType]})`, byUser);
   }
@@ -501,10 +503,12 @@ export async function reassignJobs(fromId: string, toId: string, jobIds?: string
   const moved = jobs.filter((j) => onJob(j, fromId) && !["completed", "cancelled"].includes(j.status) && (!jobIds || jobIds.includes(j.id)));
   if (moved.length) {
     const next = moved.map((j) => swapEngineer(j, fromId, toId));
-    jobs = jobs.map((j) => next.find((n) => n.id === j.id) ?? j);
+    const { data, error } = await db.from("execution_jobs").upsert(next.map(toRow)).select("*");
+    if (error) throw error;
+    if (!data || data.length !== next.length) throw new Error("Reassignment could not be fully confirmed. Refresh before retrying.");
+    const confirmed: ExecJob[] = data.map(jFrom);
+    jobs = jobs.map((j) => confirmed.find((n) => n.id === j.id) ?? j);
     emit();
-    const { error } = await db.from("execution_jobs").upsert(next.map(toRow));
-    if (error) console.error("execution reassign failed", error);
   }
 }
 

@@ -1277,10 +1277,11 @@ function JobForm({
   const ex = useExecution();
   const [j, setJ] = useState(job);
   const draft = useRecordDraft(
-    `execution-job-draft:${data.currentUserId}:${job.id || "new"}`,
+    `execution-job-draft:${data.currentUserId}:${isNew ? "new" : job.id}`,
     j,
-    setJ,
+    (restored) => setJ(isNew ? { ...restored, id: job.id, createdBy: job.createdBy, createdAt: job.createdAt } : restored),
     j !== job,
+    !isNew,
   );
   const online = useConnection();
   const [saving, setSaving] = useState(false);
@@ -1320,7 +1321,7 @@ function JobForm({
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
+    <Sheet open onOpenChange={(o) => !o && !saving && onClose()}>
       <SheetContent
         side="right"
         className="execution-form execution-full-form w-full overflow-y-auto sm:max-w-xl"
@@ -1335,7 +1336,11 @@ function JobForm({
             <Button onClick={draft.clear}>Discard draft</Button>
           </div>
         ) : null}
-        {!online ? (
+        {draft.storageUnavailable ? (
+          <p role="alert" className="mt-3 text-sm text-sev-medium">
+            Device storage unavailable — keep this form open until you save.
+          </p>
+        ) : !online ? (
           <p role="status" className="mt-3 text-sm text-sev-medium">
             Offline — draft retained. Reconnect before saving.
           </p>
@@ -1516,7 +1521,7 @@ function JobForm({
             <Button variant="solid" disabled={saving || !online} onClick={() => void submit()}>
               {saving ? "Saving…" : isNew ? "Create lead" : "Save"}
             </Button>
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="ghost" disabled={saving} onClick={onClose}>
               Cancel
             </Button>
           </div>
@@ -1667,34 +1672,18 @@ function JobDetail({
   const [j, setJ] = useState(job);
   const [confirm, setConfirm] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
-  const draftKey = `exec-remark-draft:${job.id}`;
   const [technicalOpen, setTechnicalOpen] = useState(false);
   const appData = useData();
-  const [upd, setUpdRaw] = useState(() => {
-    const blank = {
-      workDate: todayIso(),
-      remark: "",
-      workCompleted: "",
-      pendingNextAction: "",
-      attachmentLink: "",
-    };
-    try {
-      const s = window.localStorage.getItem(draftKey);
-      return s ? { ...blank, ...JSON.parse(s) } : blank;
-    } catch {
-      return blank;
-    }
-  });
-  const setUpd = (v: typeof upd) => {
-    setUpdRaw(v);
-    try {
-      if (v.remark || v.workCompleted || v.pendingNextAction)
-        window.localStorage.setItem(draftKey, JSON.stringify(v));
-      else window.localStorage.removeItem(draftKey);
-    } catch {
-      /* storage unavailable */
-    }
-  };
+  const online = useConnection();
+  const [upd, setUpd] = useState(() => ({
+    workDate: todayIso(), remark: "", workCompleted: "", pendingNextAction: "", attachmentLink: "",
+  }));
+  const updateDraft = useRecordDraft(
+    `exec-remark-draft:${appData.currentUserId}:${job.id}`,
+    upd,
+    setUpd,
+    !!(upd.remark || upd.workCompleted || upd.pendingNextAction || upd.attachmentLink),
+  );
   const [savingUpdate, setSavingUpdate] = useState(false);
   const [comment, setComment] = useState("");
   const [link, setLink] = useState({ label: "", url: "" });
@@ -2021,6 +2010,18 @@ function JobDetail({
         </ol>
         {canEdit ? (
           <div className="mt-2 grid gap-2 rounded-md p-2.5 ring-1 ring-line sm:grid-cols-2">
+            {updateDraft.available ? (
+              <div className="rounded-xl bg-signal/10 p-3 sm:col-span-2">
+                <p>Unsaved job update draft available on this device.</p>
+                <Button onClick={updateDraft.restore}>Restore update draft</Button>
+                <Button onClick={updateDraft.clear}>Discard update draft</Button>
+              </div>
+            ) : null}
+            {updateDraft.storageUnavailable ? (
+              <p role="alert" className="sm:col-span-2">Device storage unavailable — keep this form open until you save.</p>
+            ) : !online ? (
+              <p role="status" className="sm:col-span-2">Offline — draft retained. Reconnect before saving.</p>
+            ) : null}
             <Field label="Date">
               <TextInput
                 type="date"
@@ -2059,9 +2060,9 @@ function JobDetail({
             <div className="sm:col-span-2">
               <Button
                 variant="solid"
-                disabled={savingUpdate}
+                disabled={savingUpdate || !online}
                 onClick={async () => {
-                  if (savingUpdate) return;
+                  if (savingUpdate || !online) return;
                   if (!upd.remark.trim()) {
                     toast.error("Add a short work remark");
                     return;
@@ -2073,6 +2074,7 @@ function JobDetail({
                   setSavingUpdate(true);
                   try {
                     await addDailyUpdate({ ...upd, jobId: job.id, createdBy: byUser }, byUser);
+                    updateDraft.clear();
                     setUpd({
                       workDate: todayIso(),
                       remark: "",
@@ -2799,9 +2801,13 @@ function TeamPanel() {
               variant="solid"
               disabled={!reassign.to || !reassign.picked.length}
               onClick={async () => {
-                await reassignJobs(reassign.from.id, reassign.to, reassign.picked);
-                toast.success(`${reassign.picked.length} job(s) handed over`);
-                setReassign(null);
+                try {
+                  await reassignJobs(reassign.from.id, reassign.to, reassign.picked);
+                  toast.success(`${reassign.picked.length} job(s) handed over`);
+                  setReassign(null);
+                } catch {
+                  toast.error("Hand over not confirmed. Refresh and try again.");
+                }
               }}
             >
               Hand over {reassign.picked.length || ""}
