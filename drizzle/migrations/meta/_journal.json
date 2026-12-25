@@ -344,6 +344,13 @@
       "when": 1798168795208,
       "tag": "0048_execution_field_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798209099939,
+      "tag": "0049_execution_private_attachments",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, MapPin, Phone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { peekDomain } from "@/lib/domain";
 import { AppShell } from "@/components/console/AppShell";
+import { useConnection, useRecordDraft } from "@/components/console/ExecutionActivityExtras";
+import { PlantTechnical } from "@/components/console/PlantTechnical";
 import { ExecutionFieldWork, type FieldSearch } from "@/components/console/ExecutionFieldWork";
 import { ExecSiteVisits, VisitForm } from "@/components/console/ExecSiteVisits";
 import {
@@ -98,6 +100,7 @@ export const Route = createFileRoute("/_authenticated/execution")({
       "type",
       "status",
       "span",
+      "action",
     ] as const)
       if (typeof s[key] === "string" && s[key]) out[key] = s[key] as string;
     if (s["add"] === "visit" || s["add"] === "lead") out.add = s["add"];
@@ -234,6 +237,15 @@ function ExecutionPage() {
   const [quickVisit, setQuickVisit] = useState<ExecSiteVisit | null>(
     search.add === "visit" ? blankSiteVisit(today, meExec?.id ?? "", myName) : null,
   );
+  useEffect(() => {
+    if (search.job) setOpenId(search.job);
+  }, [search.job]);
+  useEffect(() => {
+    if (search.action === "visit" && ex.ready) {
+      setQuickVisit(blankSiteVisit(search.date || today, meExec?.id || "", myName));
+      fieldSearch({ action: "" });
+    }
+  }, [search.action, ex.ready]);
   const [todayF, setTodayF] = useState<TodayFilter | null>(null);
   const [preset, setPreset] = useState<{ title: string; jobs: ExecJob[] } | null>(null);
   const showList = (title: string, jobs: ExecJob[]) => {
@@ -267,35 +279,55 @@ function ExecutionPage() {
 
   return (
     <AppShell>
-      <PageHeader
-        title="Execution"
-        subtitle="Daily planning, customer coordination, field service and execution outputs"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="solid" onClick={() => newVisit()}>
-              + Record Site Visit
-            </Button>
-            {!mineOnly ? <Button onClick={newLead}>+ New Execution Lead</Button> : null}
-          </div>
-        }
-      />
-      {["jobs", "visits", "leads"].includes(tab) ? (
-        <TodayStrip
-          jobs={visible}
-          visitsToday={myVisits.filter((v) => v.visitDate === today).length}
-          value={todayF}
-          onChange={(f) => {
-            if (f === "visits") {
-              setTab("visits");
-              setTodayF(null);
-            } else {
-              setPreset(null);
-              setTodayF(f);
-            }
-          }}
+      <div className="hidden md:block">
+        <PageHeader
+          title="Execution"
+          subtitle="Daily planning, customer coordination, field service and execution outputs"
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Button variant="solid" onClick={() => newVisit()}>
+                + Record Site Visit
+              </Button>
+              {!mineOnly ? <Button onClick={newLead}>+ New Execution Lead</Button> : null}
+            </div>
+          }
         />
-      ) : null}
-      <div className="-mx-1 mb-4 overflow-x-auto px-1">
+      </div>
+      <div className="mb-4 grid gap-3 md:hidden">
+        {!["daily", "schedule", "history"].includes(tab) ? (
+          <h1 className="text-2xl font-semibold">
+            {tab === "overview"
+              ? "Execution Control Center"
+              : tab === "jobs"
+                ? "Assigned jobs"
+                : tab === "visits"
+                  ? "Site visits"
+                  : tab === "team"
+                    ? "Execution team"
+                    : "Execution leads"}
+          </h1>
+        ) : null}
+        {!mineOnly && ["overview", "jobs", "leads"].includes(tab) ? <Button variant="solid" onClick={newLead}>+ New Execution Lead</Button> : null}
+      </div>
+      <div className="hidden md:block">
+        {["jobs", "visits", "leads"].includes(tab) ? (
+          <TodayStrip
+            jobs={visible}
+            visitsToday={myVisits.filter((v) => v.visitDate === today).length}
+            value={todayF}
+            onChange={(f) => {
+              if (f === "visits") {
+                setTab("visits");
+                setTodayF(null);
+              } else {
+                setPreset(null);
+                setTodayF(f);
+              }
+            }}
+          />
+        ) : null}
+      </div>
+      <div className="-mx-1 mb-4 hidden overflow-x-auto px-1 md:block">
         <div className="w-max">
           <Seg
             value={tab}
@@ -384,15 +416,18 @@ function ExecutionPage() {
               );
               toast.success(editing.isNew ? "Lead created" : "Job saved");
               setEditing(null);
-            } catch {
-              toast.error("Could not save");
+            } catch (error) {
+              throw error;
             }
           }}
         />
       ) : null}
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+        <SheetContent
+          side="right"
+          className="execution-form execution-full-form w-full overflow-y-auto sm:max-w-2xl"
+        >
           {open ? (
             <JobDetail
               job={open}
@@ -777,11 +812,11 @@ function JobCards({ jobs, onOpen }: { jobs: ExecJob[]; onOpen: (id: string) => v
                       className="size-2 shrink-0 rounded-full bg-sev-high"
                     />
                   ) : null}
-                  <span className="truncate">{j.plantName || j.customerName || "—"}</span>
+                  <span className="break-words">{j.plantName || j.customerName || "—"}</span>
                 </div>
                 <StatusBadge s={j.status} j={j} />
               </div>
-              <div className="truncate text-xs text-mute">
+              <div className="mt-1 break-words text-sm text-mute">
                 {j.customerName} · {installTypeLabel[j.installationType]}
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-xs">
@@ -795,8 +830,22 @@ function JobCards({ jobs, onOpen }: { jobs: ExecJob[]; onOpen: (id: string) => v
                   {dateRange(j)}
                   {tone === "overdue" ? " · Overdue" : tone === "today" ? " · Today" : ""}
                 </span>
-                <span className="truncate text-mute">{engs || "Unassigned"}</span>
+                <span className="break-words text-mute">{engs || "Unassigned"}</span>
               </div>
+              {j.location ? (
+                <p className="mt-2 break-words text-xs text-mute">{j.location}</p>
+              ) : null}
+              {j.pendingRemark ? (
+                <p className="mt-2 break-words text-sm text-sev-medium">
+                  Pending: {j.pendingRemark}
+                </p>
+              ) : null}
+              {j.customerConfirmation !== "confirmed" && !closed(j.status) ? (
+                <p className="mt-2 text-xs text-sev-medium">Awaiting customer confirmation</p>
+              ) : null}
+              {j.materialReadiness === "pending" && !closed(j.status) ? (
+                <p className="mt-1 text-xs text-mute">Material readiness pending</p>
+              ) : null}
               {stale ? (
                 <div className="mt-1 text-[11px] font-medium text-sev-high">
                   No remark for 2+ days
@@ -804,12 +853,12 @@ function JobCards({ jobs, onOpen }: { jobs: ExecJob[]; onOpen: (id: string) => v
               ) : null}
             </button>
             <div className="mt-2 flex flex-wrap gap-3 border-t border-line/60 pt-2 text-xs font-medium">
-              <button type="button" className="text-signal" onClick={() => onOpen(j.id)}>
+              <button type="button" className="min-h-12 text-signal" onClick={() => onOpen(j.id)}>
                 {j.status === "in_progress" ? "Add remark →" : "Open job →"}
               </button>
               {map ? (
                 <a
-                  className="inline-flex items-center gap-1 text-signal"
+                  className="inline-flex min-h-12 items-center gap-1 text-signal"
                   href={map}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -819,7 +868,7 @@ function JobCards({ jobs, onOpen }: { jobs: ExecJob[]; onOpen: (id: string) => v
               ) : null}
               {j.contactNumber ? (
                 <a
-                  className="inline-flex items-center gap-1 text-signal"
+                  className="inline-flex min-h-12 items-center gap-1 text-signal"
                   href={`tel:${j.contactNumber}`}
                 >
                   <Phone className="size-3.5" /> Call
@@ -1031,8 +1080,8 @@ function JobsPage({
   const n = (f: QF) => (f === "all" ? jobs.length : jobs.filter((j) => jobBucket(j) === f).length);
   return (
     <div className="grid gap-3">
-      <div className="-mx-1 overflow-x-auto px-1">
-        <div className="w-max">
+      <div>
+        <div>
           <Seg
             value={qf}
             onChange={setQf}
@@ -1222,11 +1271,19 @@ function JobForm({
   job: ExecJob;
   isNew: boolean;
   onClose: () => void;
-  onSave: (j: ExecJob) => void;
+  onSave: (j: ExecJob) => Promise<void>;
 }) {
   const data = useData();
   const ex = useExecution();
   const [j, setJ] = useState(job);
+  const draft = useRecordDraft(
+    `execution-job-draft:${data.currentUserId}:${job.id || "new"}`,
+    j,
+    setJ,
+    j !== job,
+  );
+  const online = useConnection();
+  const [saving, setSaving] = useState(false);
   const set = (p: Partial<ExecJob>) => setJ((x) => ({ ...x, ...p }));
   const active = ex.engineers.filter((e) => e.status === "active" || onJob(j, e.id));
   const pickPlant = (id: string) => {
@@ -1244,21 +1301,45 @@ function JobForm({
       contactNumber: p.contactPhone ?? "",
     });
   };
-  const submit = () => {
+  const submit = async () => {
+    if (saving || !online) return;
     if (!j.customerName.trim()) {
       toast.error("Customer name is required");
       return;
     }
     let status = j.status;
     if (status === "lead" && j.plannedStart && j.assignedEngineerId) status = "scheduled";
-    onSave({ ...j, status, plannedEnd: j.plannedEnd || j.plannedStart });
+    setSaving(true);
+    try {
+      await onSave({ ...j, status, plannedEnd: j.plannedEnd || j.plannedStart });
+      draft.clear();
+    } catch {
+      toast.error("Job not saved. Your draft is retained; retry when connected.");
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+      <SheetContent
+        side="right"
+        className="execution-form execution-full-form w-full overflow-y-auto sm:max-w-xl"
+      >
         <SheetHeader>
           <SheetTitle>{isNew ? "New Execution Lead" : "Edit job"}</SheetTitle>
         </SheetHeader>
+        {draft.available ? (
+          <div className="mt-4 rounded-xl bg-signal/10 p-3">
+            <p>Unsaved job draft available.</p>
+            <Button onClick={draft.restore}>Restore draft</Button>
+            <Button onClick={draft.clear}>Discard draft</Button>
+          </div>
+        ) : null}
+        {!online ? (
+          <p role="status" className="mt-3 text-sm text-sev-medium">
+            Offline — draft retained. Reconnect before saving.
+          </p>
+        ) : null}
         <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <Field label="Installation type">
             <Select
@@ -1431,9 +1512,9 @@ function JobForm({
               No execution engineers yet — the manager can add them under Execution Team.
             </p>
           ) : null}
-          <div className="flex gap-2 sm:col-span-2">
-            <Button variant="solid" onClick={submit}>
-              {isNew ? "Create lead" : "Save"}
+          <div className="execution-sticky-action flex gap-2 sm:col-span-2">
+            <Button variant="solid" disabled={saving || !online} onClick={() => void submit()}>
+              {saving ? "Saving…" : isNew ? "Create lead" : "Save"}
             </Button>
             <Button variant="ghost" onClick={onClose}>
               Cancel
@@ -1542,11 +1623,21 @@ function TeamPicker({
 // ---------- detail
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(true);
+  useEffect(() => {
+    setExpanded(window.matchMedia("(min-width: 768px)").matches);
+  }, []);
   return (
-    <div className="border-t border-line/70 pt-3">
-      <div className="label-caps mb-2">{title}</div>
-      {children}
-    </div>
+    <details
+      open={expanded}
+      onToggle={(e) => setExpanded(e.currentTarget.open)}
+      className="rounded-xl border border-line p-3 md:rounded-none md:border-x-0 md:border-b-0 md:p-0 md:pt-3"
+    >
+      <summary className="min-h-12 cursor-pointer py-3 font-semibold text-signal md:min-h-0 md:py-1 md:text-ink">
+        {title}
+      </summary>
+      <div className="pt-2">{children}</div>
+    </details>
   );
 }
 
@@ -1577,6 +1668,8 @@ function JobDetail({
   const [confirm, setConfirm] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const draftKey = `exec-remark-draft:${job.id}`;
+  const [technicalOpen, setTechnicalOpen] = useState(false);
+  const appData = useData();
   const [upd, setUpdRaw] = useState(() => {
     const blank = {
       workDate: todayIso(),
@@ -1807,6 +1900,15 @@ function JobDetail({
           </span>
         </div>
       </Section>
+      {job.plantId ? (
+        <Button onClick={() => setTechnicalOpen(true)}>Open Plant Technical Register</Button>
+      ) : null}
+      {technicalOpen ? (
+        <PlantTechnical
+          plant={appData.plants.find((p) => p.id === job.plantId) || null}
+          onClose={() => setTechnicalOpen(false)}
+        />
+      ) : null}
       <Section title="Customer details">
         <div className="grid grid-cols-2 gap-3">
           <Info label="Customer" value={job.customerName} />

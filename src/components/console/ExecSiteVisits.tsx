@@ -1,3 +1,5 @@
+import { ExecutionAttachment } from "./ExecutionAttachment";
+import { useConnection, useRecordDraft } from "./ExecutionActivityExtras";
 import { visitOutputFields, visitWhatsApp } from "@/lib/execution-field";
 import { useMemo, useState } from "react";
 import { Archive, MoreHorizontal, Trash2, Undo2 } from "lucide-react";
@@ -37,9 +39,9 @@ import {
 } from "@/lib/execution";
 
 const outcomeTone: Record<SiteVisitOutcome, string> = {
-  completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  follow_up: "bg-amber-50 text-amber-700 ring-amber-200",
-  blocked: "bg-red-50 text-red-700 ring-red-200",
+  completed: "bg-sev-low/10 text-sev-low ring-sev-low/30",
+  follow_up: "bg-sev-medium/10 text-sev-medium ring-sev-medium/30",
+  blocked: "bg-sev-high/10 text-sev-high ring-sev-high/30",
 };
 
 export function ExecSiteVisits({
@@ -95,7 +97,7 @@ export function ExecSiteVisits({
       <div className="mb-3 flex flex-wrap items-end gap-2">
         {manager ? (
           <Select
-            className="w-48"
+            className="w-full sm:w-48"
             value={eng}
             onChange={(e) => setEng(e.target.value)}
             aria-label="Engineer"
@@ -111,7 +113,7 @@ export function ExecSiteVisits({
           </Select>
         ) : null}
         <Select
-          className="w-52"
+          className="w-full sm:w-52"
           value={type}
           onChange={(e) => setType(e.target.value)}
           aria-label="Visit type"
@@ -125,20 +127,20 @@ export function ExecSiteVisits({
         </Select>
         <TextInput
           type="date"
-          className="w-40"
+          className="w-full sm:w-40"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
           aria-label="From"
         />
         <TextInput
           type="date"
-          className="w-40"
+          className="w-full sm:w-40"
           value={to}
           onChange={(e) => setTo(e.target.value)}
           aria-label="To"
         />
         <TextInput
-          className="w-48"
+          className="w-full sm:w-48"
           placeholder="Search plant / purpose"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -174,7 +176,10 @@ export function ExecSiteVisits({
         {list.length ? (
           <div className="divide-y divide-line/60">
             {list.map((v) => (
-              <div key={v.id} className="flex flex-wrap items-start gap-3 px-4 py-3 text-sm">
+              <div
+                key={v.id}
+                className="grid min-w-0 gap-3 px-4 py-4 text-sm md:flex md:flex-wrap md:items-start"
+              >
                 <div className="w-24 shrink-0">
                   <div className="font-medium">{fmtDate(v.visitDate)}</div>
                   <div className="text-[11px] text-mute">
@@ -195,7 +200,7 @@ export function ExecSiteVisits({
                       {siteVisitOutcomeLabel[v.outcome]}
                     </span>
                   </div>
-                  <div className="mt-1 font-medium">{where(v)}</div>
+                  <div className="mt-1 break-words font-medium">{where(v)}</div>
                   {v.actualOutput ? (
                     <div className="mt-1 whitespace-pre-wrap text-xs">{v.actualOutput}</div>
                   ) : null}
@@ -215,7 +220,7 @@ export function ExecSiteVisits({
                       : ""}
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     onClick={async () => {
                       try {
@@ -319,6 +324,15 @@ export function VisitForm({
 }) {
   const [f, setF] = useState(v);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const online = useConnection();
+  const draft = useRecordDraft(
+    `execution-visit-draft:${data.currentUserId}:${v.id || v.visitDate}`,
+    f,
+    setF,
+    !!(f.notes || f.actualOutput || f.location || f.purpose),
+  );
   const set = <K extends keyof ExecSiteVisit>(k: K, val: ExecSiteVisit[K]) =>
     setF((p) => ({ ...p, [k]: val }));
   const toggleEng = (id: string) =>
@@ -333,196 +347,272 @@ export function VisitForm({
     (f.visitType !== "other" || f.purpose.trim());
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+    <Sheet open onOpenChange={(o) => !o && !busy && !uploading && onClose()}>
+      <SheetContent className="execution-form execution-full-form w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>{v.id ? "Edit Site Visit" : "Add Site Visit"}</SheetTitle>
         </SheetHeader>
-        <div className="space-y-3 px-4 pb-6">
-          <Field label="Visit type">
-            <div className="grid grid-cols-2 gap-1.5">
-              {Object.entries(siteVisitTypeLabel).map(([k, l]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-label={l}
-                  aria-pressed={f.visitType === k}
-                  onClick={() => set("visitType", k as SiteVisitType)}
-                  className={cn(
-                    "rounded-md px-2.5 py-2 text-left text-xs font-medium ring-1",
-                    f.visitType === k
-                      ? "bg-signal text-signal-foreground ring-signal"
-                      : "ring-line text-ink hover:bg-base",
-                  )}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </Field>
-          <div className="grid grid-cols-3 gap-2">
-            <Field label="Date">
-              <TextInput
-                type="date"
-                value={f.visitDate}
-                onChange={(e) => set("visitDate", e.target.value)}
-              />
-            </Field>
-            <Field label="Start">
-              <TextInput
-                type="time"
-                value={f.startTime}
-                onChange={(e) => set("startTime", e.target.value)}
-              />
-            </Field>
-            <Field label="End">
-              <TextInput
-                type="time"
-                value={f.endTime}
-                onChange={(e) => set("endTime", e.target.value)}
-              />
-            </Field>
+        {draft.available ? (
+          <div className="my-3 rounded-xl bg-signal/10 p-3">
+            <p>Unsaved site visit draft available.</p>
+            <Button onClick={draft.restore}>Restore draft</Button>
+            <Button onClick={draft.clear}>Discard draft</Button>
           </div>
-          <Field label="Engineer(s)">
-            <div className="flex flex-wrap gap-1.5">
-              {engineers
-                .filter((e) => e.status === "active" || f.engineerIds.includes(e.id))
-                .map((e) => (
+        ) : null}
+        {!online ? (
+          <p role="status" className="my-3 text-sm text-sev-medium">
+            Offline — draft retained on this device. Reconnect before saving.
+          </p>
+        ) : null}
+        <div className="my-4 flex gap-2 md:hidden" aria-label="Site visit steps">
+          {["Details", "Work", "Outputs", "Review"].map((l, i) => (
+            <button
+              key={l}
+              type="button"
+              disabled={i > step}
+              onClick={() => setStep(i)}
+              className={cn(
+                "min-h-12 min-w-0 flex-1 rounded-lg text-xs",
+                i === step
+                  ? "bg-signal text-signal-foreground"
+                  : "bg-panel text-mute ring-1 ring-line",
+              )}
+            >
+              {i + 1}. {l}
+            </button>
+          ))}
+        </div>
+        <div className="space-y-3 pb-6">
+          <div className={cn("space-y-3", step !== 0 && "hidden md:block")}>
+            <Field label="Visit type">
+              <div className="grid grid-cols-2 gap-1.5">
+                {Object.entries(siteVisitTypeLabel).map(([k, l]) => (
                   <button
-                    key={e.id}
+                    key={k}
                     type="button"
-                    aria-label={e.name}
-                    aria-pressed={f.engineerIds.includes(e.id)}
-                    onClick={() => toggleEng(e.id)}
+                    aria-label={l}
+                    aria-pressed={f.visitType === k}
+                    onClick={() => set("visitType", k as SiteVisitType)}
                     className={cn(
-                      "rounded-full px-2.5 py-1 text-xs ring-1",
-                      f.engineerIds.includes(e.id)
+                      "rounded-md px-2.5 py-2 text-left text-xs font-medium ring-1",
+                      f.visitType === k
                         ? "bg-signal text-signal-foreground ring-signal"
-                        : "ring-line text-mute",
+                        : "ring-line text-ink hover:bg-base",
                     )}
                   >
-                    {e.name}
+                    {l}
                   </button>
                 ))}
+              </div>
+            </Field>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Field label="Date">
+                <TextInput
+                  type="date"
+                  value={f.visitDate}
+                  onChange={(e) => set("visitDate", e.target.value)}
+                />
+              </Field>
+              <Field label="Start">
+                <TextInput
+                  type="time"
+                  value={f.startTime}
+                  onChange={(e) => set("startTime", e.target.value)}
+                />
+              </Field>
+              <Field label="End">
+                <TextInput
+                  type="time"
+                  value={f.endTime}
+                  onChange={(e) => set("endTime", e.target.value)}
+                />
+              </Field>
             </div>
-          </Field>
-          <Field label="Customer / plant" hint="Optional if a location is given">
-            <Select value={f.plantId} onChange={(e) => set("plantId", e.target.value)}>
-              <option value="">— None (e.g. own factory) —</option>
-              {data.plants.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {p.customer}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Location">
-            <TextInput
-              placeholder="e.g. Chakan factory"
-              value={f.location}
-              onChange={(e) => set("location", e.target.value)}
-            />
-          </Field>
-          <Field label={f.visitType === "other" ? "Purpose (required)" : "Purpose"}>
-            <TextInput value={f.purpose} onChange={(e) => set("purpose", e.target.value)} />
-          </Field>
-          <Field label="Notes">
-            <TextArea value={f.notes} onChange={(e) => set("notes", e.target.value)} />
-          </Field>
-          <Field label="Actual work completed / output">
-            <TextArea
-              aria-label="Visit actual output"
-              value={f.actualOutput ?? ""}
-              onChange={(e) => set("actualOutput", e.target.value)}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ["machinesCovered", "Machines covered"],
-                ["sensorsInstalled", "Sensors installed"],
-                ["sensorsRemoved", "Sensors removed"],
-                ["sensorsReplaced", "Sensors replaced"],
-                ["gatewaysInstalled", "Gateways installed"],
-                ["issuesResolved", "Issues resolved"],
-                ["sensorsCollected", "Sensors collected"],
-                ["sensorsDelivered", "Sensors / material delivered"],
-              ] as const
-            )
-              .filter(([key]) => visitOutputFields(f.visitType).includes(key))
-              .map(([key, label]) => (
-                <Field key={key} label={label}>
-                  <TextInput
-                    aria-label={label}
-                    type="number"
-                    min={0}
-                    value={f[key] ?? 0}
-                    onChange={(e) => set(key, Math.max(0, Number(e.target.value) || 0))}
-                  />
-                </Field>
-              ))}
+            <Field label="Engineer(s)">
+              <div className="flex flex-wrap gap-1.5">
+                {engineers
+                  .filter((e) => e.status === "active" || f.engineerIds.includes(e.id))
+                  .map((e) => (
+                    <button
+                      key={e.id}
+                      type="button"
+                      aria-label={e.name}
+                      aria-pressed={f.engineerIds.includes(e.id)}
+                      onClick={() => toggleEng(e.id)}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-xs ring-1",
+                        f.engineerIds.includes(e.id)
+                          ? "bg-signal text-signal-foreground ring-signal"
+                          : "ring-line text-mute",
+                      )}
+                    >
+                      {e.name}
+                    </button>
+                  ))}
+              </div>
+            </Field>
+            <Field label="Customer / plant" hint="Optional if a location is given">
+              <Select value={f.plantId} onChange={(e) => set("plantId", e.target.value)}>
+                <option value="">— None (e.g. own factory) —</option>
+                {data.plants.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {p.customer}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Location">
+              <TextInput
+                placeholder="e.g. Chakan factory"
+                value={f.location}
+                onChange={(e) => set("location", e.target.value)}
+              />
+            </Field>
+            <Field label={f.visitType === "other" ? "Purpose (required)" : "Purpose"}>
+              <TextInput value={f.purpose} onChange={(e) => set("purpose", e.target.value)} />
+            </Field>
           </div>
-          <Field label="Pending points">
-            <TextArea
-              aria-label="Visit pending points"
-              value={f.pendingPoints ?? ""}
-              onChange={(e) => set("pendingPoints", e.target.value)}
-            />
-          </Field>
-          <Field label="Next action">
-            <TextArea
-              aria-label="Visit next action"
-              value={f.nextAction ?? ""}
-              onChange={(e) => set("nextAction", e.target.value)}
-            />
-          </Field>
-          <Field label="Outcome">
-            <Select
-              value={f.outcome}
-              onChange={(e) => set("outcome", e.target.value as SiteVisitOutcome)}
+          <div className={cn("space-y-3", step !== 1 && "hidden md:block")}>
+            <Field
+              label="Notes"
+              hint="Include machine details collected, troubleshooting actions and dashboard/connectivity verification where relevant."
             >
-              {Object.entries(siteVisitOutcomeLabel).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Link to execution job (optional)">
-            <Select
-              value={f.relatedJobId}
-              onChange={(e) => {
-                const id = e.target.value;
-                const j = jobs.find((x) => x.id === id);
-                setF((p) => ({
-                  ...p,
-                  relatedJobId: id,
-                  ...(j
-                    ? {
-                        plantId: p.plantId || j.plantId,
-                        location: p.location || j.location,
-                        engineerIds: p.engineerIds.length ? p.engineerIds : jobEngineerIds(j),
-                      }
-                    : {}),
-                }));
-              }}
-            >
-              <option value="">— Not linked —</option>
-              {jobs.map((j) => (
-                <option key={j.id} value={j.id}>
-                  {j.plantName || j.customerName || "Job"} · {j.status}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Photo / file link">
-            <TextInput
-              placeholder="https://"
-              value={f.attachmentLink}
-              onChange={(e) => set("attachmentLink", e.target.value)}
-            />
-          </Field>
-          <div className="flex justify-end gap-2 pt-2">
+              <TextArea value={f.notes} onChange={(e) => set("notes", e.target.value)} />
+            </Field>
+            <Field label="Actual work completed / output">
+              <TextArea
+                aria-label="Visit actual output"
+                value={f.actualOutput ?? ""}
+                onChange={(e) => set("actualOutput", e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className={cn("space-y-3", step !== 2 && "hidden md:block")}>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ["machinesCovered", "Machines covered"],
+                  ["sensorsInstalled", "Sensors installed"],
+                  ["sensorsRemoved", "Sensors removed"],
+                  ["sensorsReplaced", "Sensors replaced"],
+                  ["gatewaysInstalled", "Gateways installed"],
+                  ["issuesResolved", "Issues resolved"],
+                  ["sensorsCollected", "Sensors collected"],
+                  ["sensorsDelivered", "Sensors / material delivered"],
+                ] as const
+              )
+                .filter(([key]) => visitOutputFields(f.visitType).includes(key))
+                .map(([key, label]) => (
+                  <Field key={key} label={label}>
+                    <TextInput
+                      aria-label={label}
+                      type="number"
+                      min={0}
+                      value={f[key] ?? 0}
+                      onChange={(e) => set(key, Math.max(0, Number(e.target.value) || 0))}
+                    />
+                  </Field>
+                ))}
+            </div>
+            <Field label="Pending points">
+              <TextArea
+                aria-label="Visit pending points"
+                value={f.pendingPoints ?? ""}
+                onChange={(e) => set("pendingPoints", e.target.value)}
+              />
+            </Field>
+            <Field label="Next action">
+              <TextArea
+                aria-label="Visit next action"
+                value={f.nextAction ?? ""}
+                onChange={(e) => set("nextAction", e.target.value)}
+              />
+            </Field>
+            <Field label="Outcome">
+              <Select
+                value={f.outcome}
+                onChange={(e) => set("outcome", e.target.value as SiteVisitOutcome)}
+              >
+                {Object.entries(siteVisitOutcomeLabel).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Link to execution job (optional)">
+              <Select
+                value={f.relatedJobId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  const j = jobs.find((x) => x.id === id);
+                  setF((p) => ({
+                    ...p,
+                    relatedJobId: id,
+                    ...(j
+                      ? {
+                          plantId: p.plantId || j.plantId,
+                          location: p.location || j.location,
+                          engineerIds: p.engineerIds.length ? p.engineerIds : jobEngineerIds(j),
+                        }
+                      : {}),
+                  }));
+                }}
+              >
+                <option value="">— Not linked —</option>
+                {jobs.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.plantName || j.customerName || "Job"} · {j.status}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Photo / file link">
+              <TextInput
+                placeholder="https://"
+                value={f.attachmentLink}
+                onChange={(e) => set("attachmentLink", e.target.value)}
+              />
+              <ExecutionAttachment
+                value={f.attachmentLink}
+                engineer={f.engineerIds[0] || ""}
+                onChange={(value) => set("attachmentLink", value)}
+                onBusy={setUploading}
+                disabled={busy || !online}
+              />
+            </Field>
+          </div>
+          {step === 3 ? (
+            <div className="grid gap-3 rounded-xl border border-line bg-panel p-4 md:hidden">
+              <h3 className="font-semibold">Review site visit</h3>
+              <p>{data.plants.find((p) => p.id === f.plantId)?.name || f.location}</p>
+              <p>
+                {fmtDate(f.visitDate)} · {siteVisitTypeLabel[f.visitType]}
+              </p>
+              <p className="whitespace-pre-wrap">
+                {f.actualOutput || f.notes || "No output entered"}
+              </p>
+              {f.pendingPoints ? <p>Pending: {f.pendingPoints}</p> : null}
+              {f.nextAction ? <p>Next: {f.nextAction}</p> : null}
+              <p className="text-xs text-mute">
+                {siteVisitOutcomeLabel[f.outcome]} · Same original site visit; no duplicate daily
+                activity is created.
+              </p>
+            </div>
+          ) : null}
+          <div className="execution-sticky-action flex flex-wrap justify-end gap-2 pt-2">
+            <div className="flex w-full gap-2 md:hidden">
+              {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : null}
+              {step < 3 ? (
+                <Button
+                  variant="solid"
+                  disabled={step === 0 && !valid}
+                  onClick={() => setStep(step + 1)}
+                >
+                  Next step
+                </Button>
+              ) : null}
+            </div>
             <Button
               onClick={async () => {
                 try {
@@ -546,11 +636,13 @@ export function VisitForm({
             <Button onClick={onClose}>Cancel</Button>
             <Button
               variant="solid"
-              disabled={!valid || busy}
+              className={cn(step !== 3 && "hidden md:inline-flex")}
+              disabled={!valid || busy || uploading || !online}
               onClick={async () => {
                 setBusy(true);
                 try {
                   await saveSiteVisit(f);
+                  draft.clear();
                   toast.success("Site visit saved");
                   onClose();
                 } catch {

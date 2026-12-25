@@ -1,3 +1,4 @@
+import { attachmentValid } from "./execution-attachments";
 import type { ExecJob, ExecSiteVisit, ExecUpdate } from "./execution";
 import { onJob } from "./exec-team";
 import type { Leave, WorkloadSettings } from "./workload";
@@ -128,7 +129,7 @@ export function activityError(a: FieldActivity) {
     return "Completed activities require actual output.";
   if (a.start_time && a.end_time && a.end_time < a.start_time)
     return "End time must follow start time.";
-  if (a.attachments && !/^https?:\/\//i.test(a.attachments))
+  if (!attachmentValid(a.attachments))
     return "Use a full https:// or http:// attachment link.";
   return null;
 }

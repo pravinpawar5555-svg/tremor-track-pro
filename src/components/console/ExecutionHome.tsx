@@ -6,10 +6,12 @@ export function ExecutionHome() {
   const navigate = useNavigate();
   return (
     <div className="grid gap-4">
-      <PageHeader
-        title="My Daily Execution Work"
-        subtitle="Plan site, office, remote and travel work; record actual output and submit your day."
-      />
+      <div className="hidden md:block">
+        <PageHeader
+          title="My Daily Execution Work"
+          subtitle="Plan site, office, remote and travel work; record actual output and submit your day."
+        />
+      </div>
       <ExecutionFieldWork
         mode="daily"
         search={{}}

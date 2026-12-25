@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -11,6 +11,7 @@ import {
   Download,
   Plus,
   Plane,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +44,20 @@ import {
   type ExecSiteVisit,
   type ExecJob,
 } from "@/lib/execution";
+import {
+  MobileToday,
+  MobileDailyReview,
+  MobileAgenda,
+  MobileActivityCard,
+} from "./ExecutionMobile";
+import { mobileStatusMatches } from "@/lib/execution-mobile";
+import { ExecutionAttachment } from "./ExecutionAttachment";
+import {
+  ActivityCallFields,
+  ActivityTechnicalFields,
+  useExecutionDraft,
+  useConnection,
+} from "./ExecutionActivityExtras";
 import { cn } from "@/lib/utils";
 export interface FieldSearch {
   tab?: string;
@@ -57,6 +72,7 @@ export interface FieldSearch {
   type?: string;
   status?: string;
   span?: string;
+  action?: string;
 }
 type Mode = "overview" | "daily" | "history" | "planner";
 const locations = { site: "Site", office: "Office", remote: "Remote", travel: "Travel" };
@@ -94,14 +110,16 @@ export function ExecutionFieldWork({
     date = search.date || today;
   const range = search.range || "month";
   const bounds =
-    mode === "history"
+    mode === "history" || (mode === "overview" && !!search.range && search.range !== "today")
       ? range === "custom"
         ? [search.from || today, search.to || today]
         : historyRange(range, today)
       : mode === "planner"
-        ? search.span === "month"
-          ? historyRange("month", date)
-          : historyRange("week", date)
+        ? search.span === "today"
+          ? [date, date]
+          : search.span === "month"
+            ? historyRange("month", date)
+            : historyRange("week", date)
         : [date, date];
   const from = bounds[0] || date,
     to = bounds[1] || date;
@@ -132,14 +150,14 @@ export function ExecutionFieldWork({
         .toLowerCase()
         .includes(search.customer.toLowerCase())) &&
     (!search.type || entry.type === search.type) &&
-    (!search.status || entry.status === search.status) &&
+    mobileStatusMatches(entry.status, search.status || "") &&
     (!search.branch ||
       entry.engineerIds.some(
         (id) => ex.engineers.find((e) => e.id === id)?.branch === search.branch,
       ));
   const entries = useMemo(
     () =>
-      mode === "history"
+      mode === "history" || (mode === "overview" && from !== to)
         ? historyEntries(field.activities, ex.siteVisits, ex.jobs, ex.updates).filter(
             (e) => e.date >= from && e.date <= to,
           )
@@ -147,6 +165,11 @@ export function ExecutionFieldWork({
     [mode, date, from, to, field.activities, ex.siteVisits, ex.jobs, ex.updates],
   );
   const shown = entries.filter(matches);
+  const dayEntries = entries.filter((e) => engineer === "all" || e.engineerIds.includes(engineer));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [preferredLocation, setPreferredLocation] = useState("office");
+  const online = useConnection();
   const submission = field.submissions.find(
     (s) => s.engineer_id === engineer && s.work_date === date,
   );
@@ -162,31 +185,44 @@ export function ExecutionFieldWork({
     setPage(1);
     onSearch(value);
   };
-  const add = () => {
+  const add = (type?: string, location?: WorkLocation) => {
     if (!manager && !mine) {
       toast.error("Your login needs a linked Execution engineer record.");
       return;
     }
-    setEditing(
-      blankActivity(
+    setEditing({
+      ...blankActivity(
         date,
         engineer === "all"
           ? mine?.id || engineerList.find((e) => e.status === "active")?.id || ""
           : engineer,
       ),
-    );
+      ...(type ? { activity_type: type } : {}),
+      location_type:
+        location ||
+        (["site", "office", "remote", "travel"].includes(preferredLocation)
+          ? (preferredLocation as WorkLocation)
+          : "office"),
+    });
   };
+  useEffect(() => {
+    if (search.action && ex.ready && !field.isPending) {
+      if (search.action === "review") setReviewOpen(true);
+      else add(search.action === "add" ? undefined : search.action);
+      onSearch({ action: "" });
+    }
+  }, [search.action, ex.ready, field.isPending]);
   const metrics =
     summary.data?.filter((s) => engineer === "all" || s.engineer_id === engineer) ?? [];
   const total = (key: keyof (typeof metrics)[number]) =>
     metrics.reduce((n, s) => n + Number(s[key] || 0), 0);
   const filterBar = (
     <div className="grid gap-2 rounded-lg bg-panel p-3 ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
-      {mode === "history" ? (
+      {mode === "history" || mode === "overview" ? (
         <Field label="Reporting period">
           <Select
             aria-label="Reporting period"
-            value={range}
+            value={mode === "overview" ? search.range || "today" : range}
             onChange={(e) => setFilter({ range: e.target.value })}
           >
             {Object.entries({
@@ -235,7 +271,7 @@ export function ExecutionFieldWork({
           {mine?.name || "Execution identity not linked"}
         </div>
       )}
-      {mode === "history" ? (
+      {mode === "history" || mode === "overview" ? (
         <>
           <Field label="Customer / plant">
             <TextInput
@@ -365,8 +401,48 @@ export function ExecutionFieldWork({
     }
   }
   return (
-    <div className="grid gap-4">
-      {filterBar}
+    <div className="grid min-w-0 gap-4">
+      {!online ? (
+        <div role="status" className="rounded-xl bg-sev-medium/10 p-3 text-sm text-sev-medium">
+          Offline — unsaved forms stay on this device. Reconnect before saving or submitting.
+        </div>
+      ) : null}
+      <div className="hidden md:block">{filterBar}</div>
+      <div className="flex min-w-0 items-center justify-between gap-2 md:hidden">
+        <TextInput
+          className="max-w-44"
+          aria-label="Mobile work date"
+          type="date"
+          value={date}
+          onChange={(e) => setFilter({ date: e.target.value })}
+        />
+        <Button onClick={() => setFiltersOpen(true)}>
+          <SlidersHorizontal className="size-4" />
+          Filters
+        </Button>
+      </div>
+      {filtersOpen ? (
+        <Sheet open onOpenChange={setFiltersOpen}>
+          <SheetContent
+            side="bottom"
+            className="execution-form max-h-[85dvh] overflow-y-auto rounded-t-2xl"
+          >
+            <SheetHeader>
+              <SheetTitle>
+                {mode === "history" ? "Work History filters" : "Work filters"}
+              </SheetTitle>
+            </SheetHeader>
+            <div className="my-4">{filterBar}</div>
+            <Button
+              variant="solid"
+              className="w-full justify-center"
+              onClick={() => setFiltersOpen(false)}
+            >
+              Show results
+            </Button>
+          </SheetContent>
+        </Sheet>
+      ) : null}
       {!ex.ready && !ex.loadError ? (
         <div role="status">Loading assigned jobs, visits and engineers…</div>
       ) : null}
@@ -426,6 +502,7 @@ export function ExecutionFieldWork({
                   entries.some((x) => x.engineerIds.includes(e.id) && x.location === "travel"),
                 ).length,
                 Plane,
+                SlidersHorizontal,
               ],
               [
                 "Updates not submitted",
@@ -497,7 +574,7 @@ export function ExecutionFieldWork({
                         "Location not recorded"}{" "}
                       · {e.branch || "Branch not recorded"}
                     </div>
-                    <div className="truncate text-sm">
+                    <div className="break-words text-sm">
                       {work
                         .map((x) => plantOf(x.plantId)?.name || x.customer)
                         .filter(Boolean)
@@ -544,115 +621,156 @@ export function ExecutionFieldWork({
       ) : null}
       {ex.ready && !field.isPending && !field.isError && mode === "daily" ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold">Daily Execution Work</h2>
-              <p className="text-xs text-mute">
-                Morning plan → actual output → end-of-day submission. Jobs and visits appear
-                automatically.
-              </p>
-            </div>
-            <Button variant="solid" onClick={add}>
-              <Plus className="mr-1 size-4" />
-              Add Activity
-            </Button>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              ["In plan", shown.length],
-              ["Completed", shown.filter((e) => e.status === "completed").length],
-              [
-                "Pending / blocked",
-                shown.filter((e) => ["pending", "rescheduled", "on_hold"].includes(e.status))
-                  .length,
-              ],
-            ].map(([l, n]) => (
-              <div key={String(l)} className="rounded-lg bg-panel p-3 ring-1 ring-line">
-                <b className="num text-xl">{n}</b>
-                <div className="text-xs text-mute">{l}</div>
-              </div>
-            ))}
-          </div>
-          {submission ? (
-            <div className="rounded-lg bg-sev-low/10 p-3 text-sm text-sev-low">
-              <CheckCircle2 className="mr-2 inline size-4" />
-              Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}. Standalone
-              activities are locked; manager corrections require a reason.
-            </div>
-          ) : null}
-          <div className="grid gap-3 md:grid-cols-2">
-            {shown.map((e) => (
-              <WorkCard
-                key={e.key}
-                entry={e}
-                engineers={e.engineerIds.map(nameOf).join(", ")}
-                plant={plantOf(e.plantId)?.name || e.customer}
-                onOpen={() => openEntry(e)}
-                locked={!!submission && !manager}
-              />
-            ))}
-          </div>
-          {!shown.length ? (
-            <Panel>
-              <Empty>
-                No work planned for this date. Add office, remote or travel work without creating a
-                job.
-              </Empty>
-            </Panel>
-          ) : null}
-          {engineer !== "all" && !submission ? (
-            <Panel title="Submit daily update">
-              <div className="grid gap-3 p-4">
+          <MobileToday
+            entries={dayEntries}
+            shown={shown}
+            date={date}
+            today={today}
+            engineer={engineer === "all" ? "Execution team" : nameOf(engineer)}
+            plants={data.plants}
+            jobs={ex.jobs.filter(
+              (j) =>
+                engineer === "all" ||
+                [j.assignedEngineerId, j.secondaryEngineerId, ...j.engineerIds].includes(engineer),
+            )}
+            status={search.status || ""}
+            location={preferredLocation}
+            onLocation={setPreferredLocation}
+            onFilter={(status) => setFilter({ status })}
+            submission={submission}
+            locked={!!submission && !manager}
+            onAdd={add}
+            onVisit={() => onSearch({ tab: "visits", action: "visit" })}
+            onReview={() => setReviewOpen(true)}
+            onOpen={openEntry}
+            onEdit={(e, status) => {
+              const a = field.activities.find((a) => a.id === e.sourceId);
+              if (a) setEditing({ ...a, status: status as ActivityStatus });
+            }}
+            onStart={async (e) => {
+              const a = field.activities.find((a) => a.id === e.sourceId);
+              if (!a || field.save.isPending) return;
+              try {
+                await field.save.mutateAsync({ ...a, status: "in_progress" });
+                toast.success("Work started");
+              } catch {
+                toast.error("Could not start work. Try again after reconnecting.");
+              }
+            }}
+          />
+          <div className="hidden space-y-4 md:block">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold">Daily Execution Work</h2>
                 <p className="text-xs text-mute">
-                  Review your actual output and pending actions first. Submission locks standalone
-                  activities for this day.
+                  Morning plan → actual output → end-of-day submission. Jobs and visits appear
+                  automatically.
                 </p>
-                <TextArea
-                  aria-label="Day submission note"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Day summary / next priorities"
-                />
-                <Button
-                  variant="solid"
-                  disabled={
-                    field.submit.isPending || (!shown.length && !note.trim()) || date > today
-                  }
-                  onClick={() => setSubmitting(true)}
-                >
-                  Submit day
-                </Button>
               </div>
-            </Panel>
-          ) : engineer === "all" ? (
-            <p className="text-xs text-mute">Select one engineer to review or submit their day.</p>
-          ) : null}
-          {submitting ? (
-            <Panel title="Confirm day submission">
-              <div className="grid gap-3 p-4 text-sm">
-                {shown.filter((e) => e.status !== "completed").length} items remain unfinished;
-                their status stays unchanged.
-                <div className="flex gap-2">
+              <Button variant="solid" onClick={() => add()}>
+                <Plus className="mr-1 size-4" />
+                Add Activity
+              </Button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                ["In plan", shown.length],
+                ["Completed", shown.filter((e) => e.status === "completed").length],
+                [
+                  "Pending / blocked",
+                  shown.filter((e) => ["pending", "rescheduled", "on_hold"].includes(e.status))
+                    .length,
+                ],
+              ].map(([l, n]) => (
+                <div key={String(l)} className="rounded-lg bg-panel p-3 ring-1 ring-line">
+                  <b className="num text-xl">{n}</b>
+                  <div className="text-xs text-mute">{l}</div>
+                </div>
+              ))}
+            </div>
+            {submission ? (
+              <div className="rounded-lg bg-sev-low/10 p-3 text-sm text-sev-low">
+                <CheckCircle2 className="mr-2 inline size-4" />
+                Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}. Standalone
+                activities are locked; manager corrections require a reason.
+              </div>
+            ) : null}
+            <div className="grid gap-3 md:grid-cols-2">
+              {shown.map((e) => (
+                <WorkCard
+                  key={e.key}
+                  entry={e}
+                  engineers={e.engineerIds.map(nameOf).join(", ")}
+                  plant={plantOf(e.plantId)?.name || e.customer}
+                  onOpen={() => openEntry(e)}
+                  locked={!!submission && !manager}
+                />
+              ))}
+            </div>
+            {!shown.length ? (
+              <Panel>
+                <Empty>
+                  No work planned for this date. Add office, remote or travel work without creating
+                  a job.
+                </Empty>
+              </Panel>
+            ) : null}
+            {engineer !== "all" && !submission ? (
+              <Panel title="Submit daily update">
+                <div className="grid gap-3 p-4">
+                  <p className="text-xs text-mute">
+                    Review your actual output and pending actions first. Submission locks standalone
+                    activities for this day.
+                  </p>
+                  <TextArea
+                    aria-label="Day submission note"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Day summary / next priorities"
+                  />
                   <Button
                     variant="solid"
-                    disabled={field.submit.isPending}
-                    onClick={async () => {
-                      try {
-                        await field.submit.mutateAsync({ engineer, date, note });
-                        setSubmitting(false);
-                        toast.success("Daily update submitted");
-                      } catch {
-                        toast.error("Could not submit the day. Refresh and try again.");
-                      }
-                    }}
+                    disabled={
+                      field.submit.isPending || (!shown.length && !note.trim()) || date > today
+                    }
+                    onClick={() => setSubmitting(true)}
                   >
-                    Confirm submission
+                    Submit day
                   </Button>
-                  <Button onClick={() => setSubmitting(false)}>Cancel</Button>
                 </div>
-              </div>
-            </Panel>
-          ) : null}
+              </Panel>
+            ) : engineer === "all" ? (
+              <p className="text-xs text-mute">
+                Select one engineer to review or submit their day.
+              </p>
+            ) : null}
+            {submitting ? (
+              <Panel title="Confirm day submission">
+                <div className="grid gap-3 p-4 text-sm">
+                  {shown.filter((e) => e.status !== "completed").length} items remain unfinished;
+                  their status stays unchanged.
+                  <div className="flex gap-2">
+                    <Button
+                      variant="solid"
+                      disabled={field.submit.isPending}
+                      onClick={async () => {
+                        try {
+                          await field.submit.mutateAsync({ engineer, date, note });
+                          setSubmitting(false);
+                          toast.success("Daily update submitted");
+                        } catch {
+                          toast.error("Could not submit the day. Refresh and try again.");
+                        }
+                      }}
+                    >
+                      Confirm submission
+                    </Button>
+                    <Button onClick={() => setSubmitting(false)}>Cancel</Button>
+                  </div>
+                </div>
+              </Panel>
+            ) : null}
+          </div>
         </>
       ) : null}
       {ex.ready && !field.isPending && !field.isError && mode === "history" ? (
@@ -743,16 +861,26 @@ export function ExecutionFieldWork({
               </table>
             </div>
             <div className="grid gap-3 p-3 md:hidden">
-              {shown.slice((page - 1) * 50, page * 50).map((e) => (
-                <WorkCard
-                  key={e.key}
-                  entry={e}
-                  engineers={e.engineerIds.map(nameOf).join(", ")}
-                  plant={plantOf(e.plantId)?.name || e.customer}
-                  onOpen={() => openEntry(e)}
-                  locked={false}
-                />
-              ))}
+              {[...new Set(shown.slice((page - 1) * 50, page * 50).map((e) => e.date))]
+                .sort()
+                .reverse()
+                .map((d) => (
+                  <section key={d} className="grid gap-3">
+                    <h3 className="font-semibold">{fmtDate(d)}</h3>
+                    {shown
+                      .slice((page - 1) * 50, page * 50)
+                      .filter((e) => e.date === d)
+                      .map((e) => (
+                        <MobileActivityCard
+                          key={e.key}
+                          entry={e}
+                          plant={plantOf(e.plantId)?.name || e.customer}
+                          onOpen={() => openEntry(e)}
+                          locked={true}
+                        />
+                      ))}
+                  </section>
+                ))}
             </div>
             {!shown.length ? <Empty>No work history matches these filters.</Empty> : null}
             {shown.length > 50 ? (
@@ -845,81 +973,126 @@ export function ExecutionFieldWork({
       ) : null}
       {ex.ready && !field.isPending && !field.isError && mode === "planner" ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Engineer Workload Planner</h2>
-            <div className="flex gap-2">
-              <Button
-                onClick={() => onSearch({ span: "week" })}
-                variant={search.span !== "month" ? "solid" : "ghost"}
-              >
-                Week
-              </Button>
-              <Button
-                onClick={() => onSearch({ span: "month" })}
-                variant={search.span === "month" ? "solid" : "ghost"}
-              >
-                Month
-              </Button>
+          <MobileAgenda
+            key={date + (search.span || "week")}
+            from={from}
+            to={to}
+            date={date}
+            span={search.span || "week"}
+            entriesFor={(d) =>
+              dailyEntries(d, field.activities, ex.siteVisits, ex.jobs, ex.updates).filter(matches)
+            }
+            customer={(e) => plantOf(e.plantId)?.name || e.customer}
+            onSearch={onSearch}
+            onOpen={openEntry}
+          />
+          <div className="hidden space-y-4 md:block">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Engineer Workload Planner</h2>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => onSearch({ span: "week" })}
+                  variant={search.span !== "month" ? "solid" : "ghost"}
+                >
+                  Week
+                </Button>
+                <Button
+                  onClick={() => onSearch({ span: "month" })}
+                  variant={search.span === "month" ? "solid" : "ghost"}
+                >
+                  Month
+                </Button>
+              </div>
             </div>
-          </div>
-          <p className="text-xs text-mute">
-            {fmtDate(from)} – {fmtDate(to)} · Site, office, remote, travel, approved leave and
-            explicitly confirmed availability. Unplanned does not mean available.
-          </p>
-          <div className="grid gap-4">
-            {engineerList
-              .filter((e) => engineer === "all" || e.id === engineer)
-              .map((e) => (
-                <Panel key={e.id} title={e.name}>
-                  <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-7">
-                    {Array.from(
-                      {
-                        length:
-                          Math.round(
-                            (new Date(to + "T12:00Z").getTime() -
-                              new Date(from + "T12:00Z").getTime()) /
-                              86400000,
-                          ) + 1,
-                      },
-                      (_, i) => shiftDate(from, i),
-                    ).map((d) => {
-                      const entries = dailyEntries(
-                        d,
-                        field.activities,
-                        ex.siteVisits,
-                        ex.jobs,
-                        ex.updates,
-                      );
-                      const plan = plannerDay(e.id, d, entries, leaves, settings);
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => onSearch({ tab: "daily", engineer: e.id, date: d })}
-                          className={cn(
-                            "min-w-0 rounded-md p-2 text-left ring-1",
-                            plan.overlap ? "bg-sev-medium/10 ring-sev-medium" : "bg-base ring-line",
-                          )}
-                        >
-                          <div className="text-xs text-mute">{fmtDate(d)}</div>
-                          <div className="mt-1 truncate text-xs font-semibold">{plan.label}</div>
-                          <div className="text-[11px] text-mute">
-                            {plan.work.length} planned items
-                          </div>
-                          {plan.overlap ? (
-                            <span className="text-[10px] text-sev-medium">Possible overlap</span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Panel>
-              ))}
+            <p className="text-xs text-mute">
+              {fmtDate(from)} – {fmtDate(to)} · Site, office, remote, travel, approved leave and
+              explicitly confirmed availability. Unplanned does not mean available.
+            </p>
+            <div className="grid gap-4">
+              {engineerList
+                .filter((e) => engineer === "all" || e.id === engineer)
+                .map((e) => (
+                  <Panel key={e.id} title={e.name}>
+                    <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-7">
+                      {Array.from(
+                        {
+                          length:
+                            Math.round(
+                              (new Date(to + "T12:00Z").getTime() -
+                                new Date(from + "T12:00Z").getTime()) /
+                                86400000,
+                            ) + 1,
+                        },
+                        (_, i) => shiftDate(from, i),
+                      ).map((d) => {
+                        const entries = dailyEntries(
+                          d,
+                          field.activities,
+                          ex.siteVisits,
+                          ex.jobs,
+                          ex.updates,
+                        );
+                        const plan = plannerDay(e.id, d, entries, leaves, settings);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => onSearch({ tab: "daily", engineer: e.id, date: d })}
+                            className={cn(
+                              "min-w-0 rounded-md p-2 text-left ring-1",
+                              plan.overlap
+                                ? "bg-sev-medium/10 ring-sev-medium"
+                                : "bg-base ring-line",
+                            )}
+                          >
+                            <div className="text-xs text-mute">{fmtDate(d)}</div>
+                            <div className="mt-1 truncate text-xs font-semibold">{plan.label}</div>
+                            <div className="text-[11px] text-mute">
+                              {plan.work.length} planned items
+                            </div>
+                            {plan.overlap ? (
+                              <span className="text-[10px] text-sev-medium">Possible overlap</span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Panel>
+                ))}
+            </div>
           </div>
         </>
       ) : null}
+      {reviewOpen ? (
+        <MobileDailyReview
+          entries={dayEntries}
+          date={date}
+          engineer={engineer === "all" ? "Execution team" : nameOf(engineer)}
+          plants={data.plants}
+          visits={ex.siteVisits}
+          submission={submission}
+          busy={field.submit.isPending}
+          allowed={
+            engineer !== "all" && date <= today && online && (!!dayEntries.length || !!note.trim())
+          }
+          note={note}
+          onNote={setNote}
+          onOpen={openEntry}
+          onClose={() => setReviewOpen(false)}
+          onSubmit={async () => {
+            if (field.submit.isPending) return;
+            try {
+              await field.submit.mutateAsync({ engineer, date, note });
+              toast.success("Daily update submitted");
+            } catch {
+              toast.error("Could not submit. Check your connection and try again.");
+            }
+          }}
+        />
+      ) : null}
       {editing ? (
         <ActivityForm
+          key={editing.id || "new:" + editing.activity_type}
           activity={editing}
           engineers={engineerList}
           jobs={ex.jobs}
@@ -1018,6 +1191,12 @@ function ActivityForm({
   const [a, setA] = useState(activity),
     [carry, setCarry] = useState(false);
   const [carryDate, setCarryDate] = useState("");
+  const [plantQuery, setPlantQuery] = useState("");
+  const [advanced, setAdvanced] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const online = useConnection();
+  const draft = useExecutionDraft(a, setA, data.currentUserId);
   const set = (p: Partial<FieldActivity>) => setA((a) => ({ ...a, ...p }));
   const locked = submitted && !manager;
   const save = async (next: FieldActivity) => {
@@ -1026,20 +1205,47 @@ function ActivityForm({
       toast.error(error);
       return;
     }
+    if (!online || busy || uploading) return;
+    setSaveError("");
     try {
       await onSave(next);
+      draft.clear();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Activity could not be saved.");
+      setSaveError(
+        e instanceof Error
+          ? e.message
+          : "Activity could not be saved. Your draft is retained; retry when connected.",
+      );
+      toast.error("Activity not saved. Your draft is retained.");
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+    <Sheet open onOpenChange={(o) => !o && !busy && !uploading && onClose()}>
+      <SheetContent className="execution-form execution-full-form w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>{a.id ? "Execution Activity" : "Add Execution Activity"}</SheetTitle>
         </SheetHeader>
         <div className="mt-4 grid gap-3 text-sm">
-          <fieldset disabled={locked || busy} className="grid gap-3 sm:grid-cols-2">
+          {draft.available ? (
+            <div className="rounded-xl bg-signal/10 p-3">
+              <p className="text-sm">An unsaved draft is available on this device.</p>
+              <div className="mt-2 flex gap-2">
+                <Button onClick={draft.restore}>Restore draft</Button>
+                <Button onClick={draft.clear}>Discard draft</Button>
+              </div>
+            </div>
+          ) : null}
+          <p role="status" className="text-xs text-mute">
+            {online
+              ? "Unsaved form · device draft only until Cloud confirms your save"
+              : "Offline · draft retained on this device, not saved"}
+          </p>
+          {saveError ? (
+            <p role="alert" className="text-sm text-sev-high">
+              {saveError}
+            </p>
+          ) : null}
+          <fieldset disabled={locked || busy || uploading} className="grid gap-3 sm:grid-cols-2">
             <Field label="Activity date">
               <TextInput
                 aria-label="Activity date"
@@ -1062,18 +1268,20 @@ function ActivityForm({
                 ))}
               </Select>
             </Field>
-            <Field label="Category">
-              <Select
-                aria-label="Activity category"
-                value={a.category}
-                onChange={(e) => set({ category: e.target.value })}
-              >
-                <option value="technical">Technical work</option>
-                <option value="coordination">Sales / customer coordination</option>
-                <option value="site">Site service</option>
-                <option value="travel">Travel</option>
-              </Select>
-            </Field>
+            <div className={cn("sm:col-span-2", !advanced && "hidden md:block")}>
+              <Field label="Category">
+                <Select
+                  aria-label="Activity category"
+                  value={a.category}
+                  onChange={(e) => set({ category: e.target.value })}
+                >
+                  <option value="technical">Technical work</option>
+                  <option value="coordination">Sales / customer coordination</option>
+                  <option value="site">Site service</option>
+                  <option value="travel">Travel</option>
+                </Select>
+              </Field>
+            </div>
             <Field label="Activity type">
               <Select
                 aria-label="Activity type"
@@ -1087,6 +1295,14 @@ function ActivityForm({
                 ))}
               </Select>
             </Field>
+            <div className="sm:col-span-2">
+              <TextInput
+                aria-label="Search activity plants"
+                placeholder="Find existing customer or plant…"
+                value={plantQuery}
+                onChange={(e) => setPlantQuery(e.target.value)}
+              />
+            </div>
             <Field label="Plant (optional)">
               <Select
                 aria-label="Activity plant"
@@ -1100,11 +1316,21 @@ function ActivityForm({
                 }
               >
                 <option value="">Independent / new customer</option>
-                {data.plants.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                {data.plants
+                  .filter(
+                    (p) =>
+                      p.id === a.plant_id ||
+                      !plantQuery ||
+                      [p.name, p.customer]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(plantQuery.toLowerCase()),
+                  )
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
               </Select>
             </Field>
             <Field label="Customer">
@@ -1114,20 +1340,22 @@ function ActivityForm({
                 onChange={(e) => set({ customer_name: e.target.value })}
               />
             </Field>
-            <Field label="Linked job (optional)">
-              <Select
-                aria-label="Activity linked job"
-                value={a.related_job_id || ""}
-                onChange={(e) => set({ related_job_id: e.target.value || null })}
-              >
-                <option value="">No job</option>
-                {jobs.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.plantName || j.customerName}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <div className={cn(!advanced && "hidden md:block")}>
+              <Field label="Linked job (optional)">
+                <Select
+                  aria-label="Activity linked job"
+                  value={a.related_job_id || ""}
+                  onChange={(e) => set({ related_job_id: e.target.value || null })}
+                >
+                  <option value="">No job</option>
+                  {jobs.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.plantName || j.customerName}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
             <Field label="Work location">
               <Select
                 aria-label="Work location"
@@ -1151,6 +1379,23 @@ function ActivityForm({
               </Field>
             </div>
             <div className="sm:col-span-2">
+              <ActivityCallFields activity={a} onChange={set} disabled={locked || busy} />
+              <ActivityTechnicalFields activity={a} onChange={set} disabled={locked || busy} />
+            </div>
+            <button
+              type="button"
+              className="min-h-12 rounded-lg text-left font-medium text-signal sm:col-span-2 md:hidden"
+              aria-expanded={advanced}
+              onClick={() => setAdvanced(!advanced)}
+            >
+              {advanced ? "Hide additional details" : "Add output, timing & follow-up details"}
+            </button>
+            <div
+              className={cn(
+                "sm:col-span-2",
+                !advanced && a.status === "planned" && "hidden md:block",
+              )}
+            >
               <Field label="Actual work completed / output">
                 <TextArea
                   aria-label="Actual work completed / output"
@@ -1172,51 +1417,68 @@ function ActivityForm({
                 ))}
               </Select>
             </Field>
-            <Field label="Follow-up date">
-              <TextInput
-                aria-label="Activity follow-up date"
-                type="date"
-                value={a.follow_up_date || ""}
-                onChange={(e) => set({ follow_up_date: e.target.value || null })}
-              />
-            </Field>
-            <Field label="Pending points">
-              <TextArea
-                aria-label="Activity pending points"
-                value={a.pending_points}
-                onChange={(e) => set({ pending_points: e.target.value })}
-              />
-            </Field>
-            <Field label="Next action">
-              <TextArea
-                aria-label="Activity next action"
-                value={a.next_action}
-                onChange={(e) => set({ next_action: e.target.value })}
-              />
-            </Field>
-            <Field label="Start time">
-              <TextInput
-                type="time"
-                aria-label="Activity start time"
-                value={a.start_time}
-                onChange={(e) => set({ start_time: e.target.value })}
-              />
-            </Field>
-            <Field label="End time">
-              <TextInput
-                type="time"
-                aria-label="Activity end time"
-                value={a.end_time}
-                onChange={(e) => set({ end_time: e.target.value })}
-              />
-            </Field>
-            <div className="sm:col-span-2">
+            <div className={cn(!advanced && "hidden md:block")}>
+              <Field label="Follow-up date">
+                <TextInput
+                  aria-label="Activity follow-up date"
+                  type="date"
+                  value={a.follow_up_date || ""}
+                  onChange={(e) => set({ follow_up_date: e.target.value || null })}
+                />
+              </Field>
+            </div>
+            <div className={cn(!advanced && "hidden md:block")}>
+              <Field label="Pending points">
+                <TextArea
+                  aria-label="Activity pending points"
+                  value={a.pending_points}
+                  onChange={(e) => set({ pending_points: e.target.value })}
+                />
+              </Field>
+            </div>
+            <div className={cn(!advanced && "hidden md:block")}>
+              <Field label="Next action">
+                <TextArea
+                  aria-label="Activity next action"
+                  value={a.next_action}
+                  onChange={(e) => set({ next_action: e.target.value })}
+                />
+              </Field>
+            </div>
+            <div className={cn(!advanced && "hidden md:block")}>
+              <Field label="Start time">
+                <TextInput
+                  type="time"
+                  aria-label="Activity start time"
+                  value={a.start_time}
+                  onChange={(e) => set({ start_time: e.target.value })}
+                />
+              </Field>
+            </div>
+            <div className={cn(!advanced && "hidden md:block")}>
+              <Field label="End time">
+                <TextInput
+                  type="time"
+                  aria-label="Activity end time"
+                  value={a.end_time}
+                  onChange={(e) => set({ end_time: e.target.value })}
+                />
+              </Field>
+            </div>
+            <div className={cn("sm:col-span-2", !advanced && "hidden md:block")}>
               <Field label="Attachment link">
                 <TextInput
                   aria-label="Activity attachment link"
                   value={a.attachments}
                   onChange={(e) => set({ attachments: e.target.value })}
                   placeholder="https://"
+                />
+                <ExecutionAttachment
+                  value={a.attachments}
+                  engineer={a.engineer_id}
+                  onChange={(attachments) => set({ attachments })}
+                  onBusy={setUploading}
+                  disabled={locked || busy || !online}
                 />
               </Field>
             </div>
@@ -1237,17 +1499,22 @@ function ActivityForm({
               Submitted work is read-only. Ask your manager for a recorded correction.
             </p>
           ) : (
-            <div className="flex flex-wrap gap-2">
+            <div className="execution-sticky-action flex flex-wrap gap-2">
               <Button
                 variant="solid"
-                disabled={busy || (manager && submitted && !a.correction_note.trim())}
+                disabled={
+                  busy ||
+                  uploading ||
+                  !online ||
+                  (manager && submitted && !a.correction_note.trim())
+                }
                 onClick={() => void save(a)}
               >
                 {busy ? "Saving…" : "Save activity"}
               </Button>
               {a.id && a.status !== "completed" ? (
                 <Button
-                  disabled={busy}
+                  disabled={busy || !online}
                   onClick={() => {
                     try {
                       setCarryDate(nextDate());

@@ -99,3 +99,11 @@
 - [x] Connect Daily Work, manager Overview, weekly/monthly planner and job coordination.
 - [x] Add filtered Work History, monthly/yearly output summaries and four-sheet Excel/CSV export.
 - [x] All 186 tests pass; temporary manager/Execution/CS checks verified save/reload, carry-forward, correction protection, access separation, visit reuse, clipboard, job coordination and phone/desktop layouts. Test records removed.
+
+# Execution mobile redesign
+- [x] Dedicated Today / Jobs / Schedule / History / More phone navigation; Today quick actions, progress, status cards and submitted-work protection; desktop retained.
+- [x] Full-screen activity and customer-call forms, identity-keyed device drafts, explicit offline state, daily review and copied WhatsApp summaries; four-step visits reuse original records.
+- [x] Private compressed photo/PDF uploads with engineer-keyed RLS and short-lived opening links; permitted technical lookup and existing replacement/register workflow reused without equipment changes.
+- [x] Manager Control Center and period filters, expanded job types, assigned-job cards, contact dialer and expandable details; existing notification preferences plus linked Execution attention.
+- [x] 194 tests pass and fresh build is clean. Temporary engineer/manager/CS checks exercised draft recovery, real saves/reloads, start/complete, day submission, read-only submitted work, calls/dialer, photo compression/opening, visit outputs/clipboard, job assignment/readiness, technical lookups, filtered CSV and valid four-sheet Excel. Today/Jobs/Schedule/History/Visits checked at 320/360/375/390/414/430/768/1024/1280px; manager all widths checked. All temporary records/files removed.
+- [ ] Physical phone keyboard/home-screen/OS notification delivery and timing usability targets require actual field-device testing; no automatic offline synchronization is claimed.

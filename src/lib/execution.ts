@@ -4,7 +4,11 @@ import { fmtDate } from "@/lib/store";
 
 const db = supabase as any;
 
-export type ExecInstallType = "demo" | "order" | "troubleshooting";
+export type ExecInstallType = "demo" | "order" | "troubleshooting" | "demo_removal" | "site_survey" | "technical_support";
+export function executionJobType(value: string): ExecInstallType {
+  return ["demo", "order", "troubleshooting", "demo_removal", "site_survey", "technical_support"].includes(value) ? value as ExecInstallType : "demo";
+}
+
 export type ExecStatus = "lead" | "planning" | "scheduled" | "in_progress" | "pending" | "completed" | "cancelled" | "on_hold";
 export type YesNoNa = "yes" | "no" | "na";
 
@@ -90,7 +94,7 @@ export interface ExecActivity {
   createdAt: string;
 }
 
-export const installTypeLabel: Record<ExecInstallType, string> = { demo: "Demo", order: "Order", troubleshooting: "Troubleshooting" };
+export const installTypeLabel: Record<ExecInstallType, string> = { demo: "Demo", order: "Order", troubleshooting: "Troubleshooting", demo_removal: "Demo Removal", site_survey: "Site Survey", technical_support: "Technical Support" };
 export const execStatusLabel: Record<ExecStatus, string> = {
   lead: "Lead Created",
   planning: "Planning",
@@ -161,7 +165,7 @@ export { jobEngineerIds, onJob, swapEngineer, uniqIds };
 
 const jFrom = (r: any): ExecJob => ({
   id: r.id,
-  installationType: (["demo", "order", "troubleshooting"].includes(r.installation_type) ? r.installation_type : "demo") as ExecInstallType,
+  installationType: executionJobType(r.installation_type),
   plantId: r.plant_id ?? "",
   customerName: r.customer_name ?? "",
   plantName: r.plant_name ?? "",
