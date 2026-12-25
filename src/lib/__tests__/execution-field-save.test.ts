@@ -1,0 +1,37 @@
+import { beforeEach, describe, it, expect, vi } from "vitest";
+const mock = vi.hoisted(() => ({
+  from: vi.fn(),
+  single: vi.fn(),
+  insert: vi.fn(),
+  update: vi.fn(),
+  select: vi.fn(),
+  eq: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
+import { saveFieldActivity } from "../execution-field-data";
+import { blankActivity } from "../execution-field";
+beforeEach(() => {
+  vi.clearAllMocks();
+  mock.from.mockReturnValue({ insert: mock.insert, update: mock.update });
+  mock.insert.mockReturnValue({ select: mock.select });
+  mock.update.mockReturnValue({ eq: mock.eq });
+  mock.eq.mockReturnValue({ select: mock.select });
+  mock.select.mockReturnValue({ single: mock.single });
+});
+describe("Field activity saves", () => {
+  it("reads back the save and never sends client audit history", async () => {
+    const a = { ...blankActivity("2026-12-25", "e1"), planned_work: "Customer call" };
+    mock.single.mockResolvedValue({ data: { ...a, id: "saved" }, error: null });
+    expect((await saveFieldActivity(a)).id).toBe("saved");
+    const payload = mock.insert.mock.calls[0]?.[0];
+    expect(payload).not.toHaveProperty("history");
+    expect(payload).not.toHaveProperty("original_date");
+    expect(payload.planned_work).toBe("Customer call");
+  });
+  it("propagates rejected writes instead of claiming success", async () => {
+    mock.single.mockResolvedValue({ data: null, error: new Error("Denied") });
+    await expect(
+      saveFieldActivity({ ...blankActivity("2026-12-25", "e1"), planned_work: "Customer call" }),
+    ).rejects.toThrow("Denied");
+  });
+});

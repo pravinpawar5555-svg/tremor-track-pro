@@ -93,3 +93,9 @@
 - [x] Reproduce named-holiday save, reopen and reload behavior with a manager login.
 - [x] Fix date/name persistence without changing workload access rules.
 - [x] Add regression coverage and verify add, save, reload, rename, second reload and cleanup in the real settings screen; 119 tests pass.
+
+# Execution field service
+- [x] Add protected daily activities, day submission, audit history and visit output fields.
+- [x] Connect Daily Work, manager Overview, weekly/monthly planner and job coordination.
+- [x] Add filtered Work History, monthly/yearly output summaries and four-sheet Excel/CSV export.
+- [x] All 186 tests pass; temporary manager/Execution/CS checks verified save/reload, carry-forward, correction protection, access separation, visit reuse, clipboard, job coordination and phone/desktop layouts. Test records removed.

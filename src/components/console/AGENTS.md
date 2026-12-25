@@ -13,3 +13,5 @@
 
 - Machine analysis publication stores per-row issued snapshots in existing tickets.analysis JSON; partial issues stay in discussion, and only new/updated complete rows enable reissue — avoids holding completed recommendations or exposing subsequent drafts.
 - Ticket saves are queued before publication; publishing reads back saved tickets/messages before notification — avoids stale draft writes overwriting issued analyses.
+
+- Execution field service uses identity-keyed Query data in execution-field-data.ts; standalone activities are stored once, jobs/visits are read-only references in the plan and history, original dates and submitted corrections are protected by triggers — prevents duplicate work and unaudited changes.

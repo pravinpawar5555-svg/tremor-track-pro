@@ -66,6 +66,7 @@ export interface ExecJob {
   removalCompleted: string | null;
   sensorsRemoved: number;
   removalNotes: string;
+  customerConfirmation?: string; materialReadiness?: string; coordinationNotes?: string;
 }
 
 export interface ExecUpdate {
@@ -135,9 +136,11 @@ let activity: ExecActivity[] = [];
 let siteVisits: ExecSiteVisit[] = [];
 let archivedSiteVisits: ExecSiteVisit[] = [];
 let loaded = false;
+let loading: Promise<void> | null = null;
+let loadError = "";
 const listeners = new Set<() => void>();
 const emit = () => {
-  snapshot = { engineers, jobs, updates, activity, siteVisits, archivedSiteVisits };
+  snapshot = { engineers, jobs, updates, activity, siteVisits, archivedSiteVisits, ready: loaded, loadError };
   listeners.forEach((l) => l());
 };
 
@@ -199,6 +202,7 @@ const jFrom = (r: any): ExecJob => ({
   removalCompleted: r.removal_completed_date,
   sensorsRemoved: r.sensors_removed ?? 0,
   removalNotes: r.removal_notes ?? "",
+  customerConfirmation: r.customer_confirmation ?? "pending", materialReadiness: r.material_readiness ?? "pending", coordinationNotes: r.coordination_notes ?? "",
 });
 
 const uFrom = (r: any): ExecUpdate => ({
@@ -215,32 +219,39 @@ const uFrom = (r: any): ExecUpdate => ({
 
 const aFrom = (r: any): ExecActivity => ({ id: r.id, jobId: r.job_id, kind: r.kind === "comment" ? "comment" : "system", text: r.text ?? "", byUser: r.by_user ?? "", createdAt: r.created_at ?? "" });
 
-export async function loadExecution() {
-  const [e, j, u, a] = await Promise.all([
-    db.from("execution_engineers").select("*").order("name"),
-    db.from("execution_jobs").select("*").order("created_at", { ascending: false }),
-    db.from("execution_daily_updates").select("*").order("work_date"),
-    db.from("execution_activity").select("*").order("created_at", { ascending: false }),
-  ]);
-  const sv = await db.from("execution_site_visits").select("*").order("visit_date", { ascending: false });
-  if (sv.error) console.error("execution site visits load failed", sv.error);
-  const allSv: ExecSiteVisit[] = (sv.data ?? []).map(svFrom);
-  siteVisits = allSv.filter((v) => !v.archived);
-  archivedSiteVisits = allSv.filter((v) => v.archived);
-  for (const [res, label] of [[e, "engineers"], [j, "jobs"], [u, "updates"], [a, "activity"]] as const) {
-    if (res.error) console.error(`execution ${label} load failed`, res.error);
+async function readExecutionRows(table: string, order: string) {
+  const rows: any[] = [];
+  for (let offset = 0;;) {
+    const res = await db.from(table).select("*").order(order).order("id").range(offset, offset + 499);
+    if (res.error) throw res.error;
+    if (!res.data?.length) break;
+    rows.push(...res.data); offset += res.data.length;
   }
-  engineers = (e.data ?? []).map(eFrom);
-  jobs = (j.data ?? []).map(jFrom);
-  updates = (u.data ?? []).map(uFrom);
-  activity = (a.data ?? []).map(aFrom);
-  loaded = true;
-  emit();
+  return rows;
+}
+export async function loadExecution() {
+  if (loading) return loading;
+  loading = loadExecutionSnapshot().finally(() => { loading = null; });
+  return loading;
+}
+async function loadExecutionSnapshot() {
+  loadError = "";
+  try {
+  const [e, j, u, a, sv] = await Promise.all([
+    readExecutionRows("execution_engineers", "name"), readExecutionRows("execution_jobs", "created_at"),
+    readExecutionRows("execution_daily_updates", "work_date"), readExecutionRows("execution_activity", "created_at"),
+    readExecutionRows("execution_site_visits", "visit_date"),
+  ]);
+  const allSv = sv.map(svFrom);
+  siteVisits = allSv.filter(v => !v.archived); archivedSiteVisits = allSv.filter(v => v.archived);
+  engineers = e.map(eFrom); jobs = j.map(jFrom); updates = u.map(uFrom); activity = a.map(aFrom);
+  loaded = true; emit();
+  } catch (error) { loadError = "Execution records could not be loaded."; emit(); throw error; }
 }
 
 export function useExecution() {
   useEffect(() => {
-    if (!loaded) void loadExecution();
+    if (!loaded) void loadExecution().catch(e => console.error("Execution load failed", e));
   }, []);
   return useSyncExternalStore(
     (cb) => {
@@ -252,7 +263,7 @@ export function useExecution() {
   );
 }
 
-let snapshot = { engineers, jobs, updates, activity, siteVisits, archivedSiteVisits };
+let snapshot = { engineers, jobs, updates, activity, siteVisits, archivedSiteVisits, ready: loaded, loadError };
 
 export function execEngineerName(id: string) {
   return engineers.find((e) => e.id === id)?.name ?? "";
@@ -325,6 +336,7 @@ const toRow = (j: ExecJob) => ({
   removal_completed_date: j.removalCompleted,
   sensors_removed: j.sensorsRemoved,
   removal_notes: j.removalNotes,
+  customer_confirmation: j.customerConfirmation ?? "pending", material_readiness: j.materialReadiness ?? "pending", coordination_notes: j.coordinationNotes ?? "",
   updated_at: new Date().toISOString(),
 });
 
@@ -514,9 +526,11 @@ export function openJobs() {
 
 // ---- standalone site visits (factory inspection, sensor collection, etc.)
 
-export type SiteVisitType = "factory_inspection" | "sensor_collection" | "material" | "customer_meeting" | "service_support" | "other";
+export type SiteVisitType = "installation" | "demo_removal" | "factory_inspection" | "sensor_collection" | "material" | "customer_meeting" | "service_support" | "other";
 export type SiteVisitOutcome = "completed" | "follow_up" | "blocked";
 export const siteVisitTypeLabel: Record<SiteVisitType, string> = {
+  installation: "Sensor / Gateway Installation",
+  demo_removal: "Demo Removal",
   factory_inspection: "Factory Inspection",
   sensor_collection: "Sensor Collection / Return",
   material: "Material Delivery / Pickup",
@@ -544,6 +558,8 @@ export interface ExecSiteVisit {
   relatedJobId: string;
   createdBy: string;
   archived: boolean;
+  machinesCovered?: number; sensorsInstalled?: number; sensorsRemoved?: number; sensorsReplaced?: number; gatewaysInstalled?: number; issuesResolved?: number;
+  actualOutput?: string; pendingPoints?: string; nextAction?: string;
 }
 
 function svFrom(r: any): ExecSiteVisit {
@@ -565,6 +581,8 @@ function svFrom(r: any): ExecSiteVisit {
     relatedJobId: r.related_job_id ?? "",
     createdBy: r.created_by ?? "",
     archived: !!r.archived,
+    machinesCovered: r.machines_covered ?? 0, sensorsInstalled: r.sensors_installed ?? 0, sensorsRemoved: r.sensors_removed ?? 0, sensorsReplaced: r.sensors_replaced ?? 0, gatewaysInstalled: r.gateways_installed ?? 0, issuesResolved: r.issues_resolved ?? 0,
+    actualOutput: r.actual_output ?? "", pendingPoints: r.pending_points ?? "", nextAction: r.next_action ?? "",
   };
 }
 
@@ -579,14 +597,17 @@ export async function saveSiteVisit(v: ExecSiteVisit) {
     id, visit_date: v.visitDate, start_time: v.startTime, end_time: v.endTime, engineer_ids: v.engineerIds, plant_id: v.plantId,
     location: v.location, visit_type: v.visitType, purpose: v.purpose, notes: v.notes, sensors_collected: v.sensorsCollected || 0,
     sensors_delivered: v.sensorsDelivered || 0, outcome: v.outcome, attachment_link: v.attachmentLink, related_job_id: v.relatedJobId,
+    machines_covered: v.machinesCovered ?? 0, sensors_installed: v.sensorsInstalled ?? 0, sensors_removed: v.sensorsRemoved ?? 0, sensors_replaced: v.sensorsReplaced ?? 0, gateways_installed: v.gatewaysInstalled ?? 0, issues_resolved: v.issuesResolved ?? 0, actual_output: v.actualOutput ?? "", pending_points: v.pendingPoints ?? "", next_action: v.nextAction ?? "",
     created_by: v.createdBy, updated_at: new Date().toISOString(),
   };
-  const { error } = isNew ? await db.from("execution_site_visits").insert(row) : await db.from("execution_site_visits").update(row).eq("id", id);
+  const request = isNew ? db.from("execution_site_visits").insert(row) : db.from("execution_site_visits").update(row).eq("id", id);
+  const { data: saved, error } = await request.select("*").single();
   if (error) {
     console.error("site visit save failed", error);
     throw error;
   }
-  const next = { ...v, id };
+  if (!saved) throw new Error("Saved visit could not be read back.");
+  const next = svFrom(saved);
   siteVisits = [next, ...siteVisits.filter((x) => x.id !== id)].sort((a, b) => (a.visitDate < b.visitDate ? 1 : -1));
   emit();
   if (v.relatedJobId) await log(v.relatedJobId, `${siteVisitTypeLabel[v.visitType]} visit on ${fmtDate(v.visitDate)}${v.purpose ? ` — ${v.purpose}` : ""}`, v.createdBy).catch(() => {});

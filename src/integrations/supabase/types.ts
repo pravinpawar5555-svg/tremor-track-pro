@@ -499,6 +499,107 @@ export type Database = {
           },
         ]
       }
+      execution_daily_activities: {
+        Row: {
+          activity_date: string
+          activity_type: string
+          actual_output: string
+          attachments: string
+          category: string
+          correction_note: string
+          created_at: string
+          customer_name: string
+          end_time: string
+          engineer_id: string
+          follow_up_date: string | null
+          history: NonNullable<Json>
+          id: string
+          location_type: string
+          next_action: string
+          original_date: string
+          pending_points: string
+          planned_work: string
+          plant_id: string | null
+          related_job_id: string | null
+          start_time: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity_date?: string
+          activity_type?: string
+          actual_output?: string
+          attachments?: string
+          category?: string
+          correction_note?: string
+          created_at?: string
+          customer_name?: string
+          end_time?: string
+          engineer_id: string
+          follow_up_date?: string | null
+          history?: NonNullable<Json>
+          id?: string
+          location_type?: string
+          next_action?: string
+          original_date?: string
+          pending_points?: string
+          planned_work?: string
+          plant_id?: string | null
+          related_job_id?: string | null
+          start_time?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          activity_date?: string
+          activity_type?: string
+          actual_output?: string
+          attachments?: string
+          category?: string
+          correction_note?: string
+          created_at?: string
+          customer_name?: string
+          end_time?: string
+          engineer_id?: string
+          follow_up_date?: string | null
+          history?: NonNullable<Json>
+          id?: string
+          location_type?: string
+          next_action?: string
+          original_date?: string
+          pending_points?: string
+          planned_work?: string
+          plant_id?: string | null
+          related_job_id?: string | null
+          start_time?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "execution_daily_activities_engineer_id_fkey"
+            columns: ["engineer_id"]
+            isOneToOne: false
+            referencedRelation: "execution_engineers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "execution_daily_activities_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "execution_daily_activities_related_job_id_fkey"
+            columns: ["related_job_id"]
+            isOneToOne: false
+            referencedRelation: "execution_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       execution_daily_updates: {
         Row: {
           attachment_link: string
@@ -540,6 +641,39 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "execution_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      execution_day_submissions: {
+        Row: {
+          engineer_id: string
+          id: string
+          note: string
+          submitted_at: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          engineer_id: string
+          id?: string
+          note?: string
+          submitted_at?: string
+          work_date?: string
+        }
+        Update: {
+          engineer_id?: string
+          id?: string
+          note?: string
+          submitted_at?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "execution_day_submissions_engineer_id_fkey"
+            columns: ["engineer_id"]
+            isOneToOne: false
+            referencedRelation: "execution_engineers"
             referencedColumns: ["id"]
           },
         ]
@@ -596,8 +730,10 @@ export type Database = {
           configuration_completed: string
           contact_number: string
           contact_person: string
+          coordination_notes: string
           created_at: string
           created_by: string
+          customer_confirmation: string
           customer_name: string
           email: string
           engineer_ids: string[]
@@ -608,6 +744,7 @@ export type Database = {
           links: NonNullable<Json>
           location: string
           machines_covered: number
+          material_readiness: string
           next_planned_date: string | null
           notes: string
           pending_reason: string
@@ -642,8 +779,10 @@ export type Database = {
           configuration_completed?: string
           contact_number?: string
           contact_person?: string
+          coordination_notes?: string
           created_at?: string
           created_by?: string
+          customer_confirmation?: string
           customer_name?: string
           email?: string
           engineer_ids?: string[]
@@ -654,6 +793,7 @@ export type Database = {
           links?: NonNullable<Json>
           location?: string
           machines_covered?: number
+          material_readiness?: string
           next_planned_date?: string | null
           notes?: string
           pending_reason?: string
@@ -687,8 +827,10 @@ export type Database = {
           configuration_completed?: string
           contact_number?: string
           contact_person?: string
+          coordination_notes?: string
           created_at?: string
           created_by?: string
+          customer_confirmation?: string
           customer_name?: string
           email?: string
           engineer_ids?: string[]
@@ -699,6 +841,7 @@ export type Database = {
           links?: NonNullable<Json>
           location?: string
           machines_covered?: number
+          material_readiness?: string
           next_planned_date?: string | null
           notes?: string
           pending_reason?: string
@@ -725,21 +868,30 @@ export type Database = {
       }
       execution_site_visits: {
         Row: {
+          actual_output: string
           archived: boolean
           attachment_link: string
           created_at: string
           created_by: string
           end_time: string
           engineer_ids: string[]
+          gateways_installed: number
           id: string
+          issues_resolved: number
           location: string
+          machines_covered: number
+          next_action: string
           notes: string
           outcome: string
+          pending_points: string
           plant_id: string
           purpose: string
           related_job_id: string
           sensors_collected: number
           sensors_delivered: number
+          sensors_installed: number
+          sensors_removed: number
+          sensors_replaced: number
           start_time: string
           updated_at: string
           visit_date: string
@@ -747,42 +899,60 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actual_output?: string
           archived?: boolean
           attachment_link?: string
           created_at?: string
           created_by?: string
           end_time?: string
           engineer_ids?: string[]
+          gateways_installed?: number
           id?: string
+          issues_resolved?: number
           location?: string
+          machines_covered?: number
+          next_action?: string
           notes?: string
           outcome?: string
+          pending_points?: string
           plant_id?: string
           purpose?: string
           related_job_id?: string
           sensors_collected?: number
           sensors_delivered?: number
+          sensors_installed?: number
+          sensors_removed?: number
+          sensors_replaced?: number
           start_time?: string
           updated_at?: string
           visit_date?: string
           visit_type?: string
         }
         Update: {
+          actual_output?: string
           archived?: boolean
           attachment_link?: string
           created_at?: string
           created_by?: string
           end_time?: string
           engineer_ids?: string[]
+          gateways_installed?: number
           id?: string
+          issues_resolved?: number
           location?: string
+          machines_covered?: number
+          next_action?: string
           notes?: string
           outcome?: string
+          pending_points?: string
           plant_id?: string
           purpose?: string
           related_job_id?: string
           sensors_collected?: number
           sensors_delivered?: number
+          sensors_installed?: number
+          sensors_removed?: number
+          sensors_replaced?: number
           start_time?: string
           updated_at?: string
           visit_date?: string
@@ -2341,6 +2511,27 @@ export type Database = {
     }
     Functions: {
       actor_name: { Args: Record<PropertyKey, never>; Returns: string }
+      execution_field_summary: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          completed: number
+          completed_jobs: number
+          customer_calls: number
+          engineer_id: string
+          installations: number
+          issues_resolved: number
+          office_days: number
+          overdue_jobs: number
+          pending: number
+          planned: number
+          remote_days: number
+          sensors_installed: number
+          site_days: number
+          travel_days: number
+          upcoming_jobs: number
+          working_days: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
