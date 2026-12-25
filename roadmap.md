@@ -1,7 +1,8 @@
 # Partial machine analysis publishing
 - [x] Allow completed machines to publish independently, preserve issued snapshots, and keep outstanding machines in discussion.
 - [x] Forty-two focused tests pass, including mixed-machine publishing, final reissue, preserved issued snapshots, saved chat notification and failed-save protection; temporary test data removed.
-- [ ] Signed-in desktop/phone publication and engineer read-back remain unverified: preview returns an empty HTML response even after supervised restart; physical notifications also require a recipient device.
+- [x] Signed-in temporary manager published one complete machine while another required information; saved ticket remained in discussion after reload. Temporary Customer Success engineer verified issued observations/recommendations, remaining spectrum request, hidden drafts and no overflow at 1280px/390px; reload passed with no runtime errors. Browser checks filtered unrelated historical chat alerts only; real ticket/message saves and RLS remained active. All test records removed.
+- [ ] Physical notification banners require a recipient device; browser verification does not establish OS delivery.
 
 # Billing sample cleanup
 - [x] Add manager-only confirmed invoice deletion; eight tests pass. Signed-in cancellation/delete/reload verified on desktop/phone; removed only LAXMI ORGANIC UNIT#1 sample ysaxbdb (Aug–Oct 2026), database confirms removal with plant/config retained and report unchanged; no runtime errors, clean build.
