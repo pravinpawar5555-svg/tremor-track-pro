@@ -477,6 +477,13 @@
       "when": 1798215340987,
       "tag": "0067_customer_explicit_open_work_transfer",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798302562391,
+      "tag": "0068_own_scoped_reports_tasks_messages_profiles",
+      "breakpoints": true
     }
   ]
 }

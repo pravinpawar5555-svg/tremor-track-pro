@@ -290,6 +290,7 @@ export function Workload({ data, myName }: { data: AppData; myName: string }) {
         </Select>
         <div className="ml-auto"><Seg v={mode} set={setMode} opts={[["grid", "Workload Grid"], ["summary", "Summary"]]} /></div>
       </div>
+      {!isMgr ? <p className="mb-2 text-xs text-mute">Teammates’ tasks and reports are private. Their rows show visits, follow-ups and leave only.</p> : null}
 
       {(() => {
         const people: { id: string; name: string; isCs: boolean }[] = [...(showCs ? csTeam.map((a) => ({ id: a.id, name: a.name, isCs: true })) : []), ...(showEx ? exTeam.map((e) => ({ id: e.id, name: e.name, isCs: false })) : [])];

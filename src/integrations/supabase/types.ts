@@ -2864,8 +2864,10 @@ export type Database = {
         Args: { p_by: string; p_plant: string; p_rows: Json }
         Returns: Json
       }
+      in_ticket_thread: { Args: { p_thread: string }; Returns: boolean }
       is_approved: { Args: { _user_id: string }; Returns: boolean }
       is_exec_engineer_id: { Args: { _id: string }; Returns: boolean }
+      is_my_plant: { Args: { p_id: string }; Returns: boolean }
       my_exec_ids: { Args: { _uid: string }; Returns: string[] }
       my_person_ids: { Args: { _uid: string }; Returns: string[] }
       owns_technical_plant: { Args: { p_id: string }; Returns: boolean }
