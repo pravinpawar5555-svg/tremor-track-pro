@@ -115,6 +115,8 @@ function DiscussionsPage() {
   const tk = ticketKpis(data, meId);
 
   const [tab, setTab] = useState<"tickets" | "plants" | "comms" | "support">(search.support ? "support" : exec ? "plants" : "tickets");
+  // A support alert clicked while this page is already open only changes the URL, so follow it.
+  useEffect(() => { if (search.support) setTab("support"); }, [search.support]);
   const [statusFilter, setStatusFilter] = useState<TicketFilter>(DEFAULT_TICKET_FILTER);
   const [plantFilter, setPlantFilter] = useState("all");
   const [catFilter, setCatFilter] = useState<"total" | CustomerCategory>("total");

@@ -235,10 +235,10 @@ const uFrom = (r: any): ExecUpdate => ({
 
 const aFrom = (r: any): ExecActivity => ({ id: r.id, jobId: r.job_id, kind: r.kind === "comment" ? "comment" : "system", text: r.text ?? "", byUser: r.by_user ?? "", createdAt: r.created_at ?? "" });
 
-async function readExecutionRows(table: string, order: string) {
+async function readExecutionRows(table: string, order: string, ascending = true) {
   const rows: any[] = [];
   for (let offset = 0;;) {
-    const res = await db.from(table).select("*").order(order).order("id").range(offset, offset + 499);
+    const res = await db.from(table).select("*").order(order, { ascending }).order("id").range(offset, offset + 499);
     if (res.error) throw res.error;
     if (!res.data?.length) break;
     rows.push(...res.data); offset += res.data.length;
@@ -255,9 +255,9 @@ async function loadExecutionSnapshot(version: number) {
   loadError = "";
   try {
   const [e, j, u, a, sv] = await Promise.all([
-    readExecutionRows("execution_engineers", "name"), readExecutionRows("execution_jobs", "created_at"),
-    readExecutionRows("execution_daily_updates", "work_date"), readExecutionRows("execution_activity", "created_at"),
-    readExecutionRows("execution_site_visits", "visit_date"),
+    readExecutionRows("execution_engineers", "name"), readExecutionRows("execution_jobs", "created_at", false),
+    readExecutionRows("execution_daily_updates", "work_date"), readExecutionRows("execution_activity", "created_at", false),
+    readExecutionRows("execution_site_visits", "visit_date", false),
   ]);
   if (version !== generation) return;
   const allSv = sv.map(svFrom);
