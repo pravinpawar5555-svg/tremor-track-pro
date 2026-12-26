@@ -1,0 +1,1 @@
+- Reports, recurring schedules, tasks, ticket threads and profiles are own-scoped in RLS (manager all); only Access Control 'all' widens them — never assume teammates' rows are loaded.
