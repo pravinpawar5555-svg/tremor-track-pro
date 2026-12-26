@@ -138,6 +138,12 @@ export function useBilling() {
       ]);
       if (c.error) throw c.error;
       if (p.error) throw p.error;
+      // Only the manager reads billing contacts and notes; Customer Success gets the schedule alone.
+      if (!c.data?.length) {
+        const s = await supabase.rpc("plant_billing_summary");
+        if (s.error) throw s.error;
+        return { configs: (s.data ?? []).map(toCfg), records: (p.data ?? []).map(toRec) };
+      }
       return { configs: (c.data ?? []).map(toCfg), records: (p.data ?? []).map(toRec) };
     },
   });

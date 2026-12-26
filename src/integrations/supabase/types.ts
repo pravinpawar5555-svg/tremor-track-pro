@@ -2832,6 +2832,17 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      exec_plant_open: { Args: { p_id: string }; Returns: boolean }
+      execution_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          branch: string
+          id: string
+          name: string
+          role: string
+          status: string
+        }[]
+      }
       execution_field_summary: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -2868,6 +2879,14 @@ export type Database = {
       is_approved: { Args: { _user_id: string }; Returns: boolean }
       is_exec_engineer_id: { Args: { _id: string }; Returns: boolean }
       is_my_plant: { Args: { p_id: string }; Returns: boolean }
+      kam_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          status: string
+        }[]
+      }
       my_exec_ids: { Args: { _uid: string }; Returns: string[] }
       my_person_ids: { Args: { _uid: string }; Returns: string[] }
       owns_technical_plant: { Args: { p_id: string }; Returns: boolean }
@@ -2876,6 +2895,23 @@ export type Database = {
         Returns: string
       }
       person_domain: { Args: { _id: string }; Returns: string }
+      plant_billing_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          contact_email: string
+          contact_name: string
+          frequency: string
+          model: string
+          note: string
+          plant_id: string
+          po_ref: string
+          report_required: boolean
+          start_date: string
+          status: string
+          updated_at: string
+          updated_by: string
+        }[]
+      }
       record_technical_communication: {
         Args: { p_data: Json }
         Returns: {

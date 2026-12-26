@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ from: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from, rpc: () => Promise.resolve({ data: [], error: null }) } }));
 vi.mock("@/lib/store", () => ({ fmtDate: (date: string) => date }));
 beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); });
 function reads(job: string, pending?: Promise<unknown>) {

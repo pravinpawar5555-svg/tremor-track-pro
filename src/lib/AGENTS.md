@@ -1,1 +1,2 @@
 - Reports, recurring schedules, tasks, ticket threads and profiles are own-scoped in RLS (manager all); only Access Control 'all' widens them — never assume teammates' rows are loaded.
+- KAM and Execution engineer contact details, billing contacts/notes and ownership history are manager-only in RLS; others load names/schedules through kam_directory / execution_directory / plant_billing_summary. Authors and timestamps are stamped by DB triggers, so client-sent created_by/by_user values are ignored.

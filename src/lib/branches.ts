@@ -24,9 +24,11 @@ export async function loadBranches() {
     db.from("sales_engineers").select("*").order("name"),
     db.from("ownership_audit").select("*").order("changed_at", { ascending: false }).limit(300),
   ]);
+  // Only the manager reads KAM contact details; everyone else gets names from the directory.
+  if (!k.data?.length) k.data = (await db.rpc("kam_directory")).data ?? [];
   state = {
     loaded: true,
-    kams: (k.data ?? []).map((r: any) => ({ id: r.id, name: r.name, email: r.email, mobile: r.mobile, status: r.status })),
+    kams: (k.data ?? []).map((r: any) => ({ id: r.id, name: r.name, email: r.email ?? "", mobile: r.mobile ?? "", status: r.status })),
     branches: (b.data ?? []).map((r: any) => ({
       id: r.id, name: r.branch_name, kamId: r.ho_division_kam_id ?? "", rmName: r.branch_rm_name,
       rmContact: r.branch_rm_contact, rmEmail: r.branch_rm_email, status: r.status,

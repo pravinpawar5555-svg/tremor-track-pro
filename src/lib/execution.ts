@@ -259,7 +259,13 @@ async function loadExecutionSnapshot(version: number) {
     readExecutionRows("execution_daily_updates", "work_date"), readExecutionRows("execution_activity", "created_at", false),
     readExecutionRows("execution_site_visits", "visit_date", false),
   ]);
+  // Engineers read only their own contact row; teammates' names come from the directory.
+  const dir = await db.rpc("execution_directory");
+  if (dir.error) throw dir.error;
   if (version !== generation) return;
+  const known = new Set(e.map((r: any) => r.id));
+  for (const r of dir.data ?? []) if (!known.has(r.id)) e.push(r);
+  e.sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const allSv = sv.map(svFrom);
   siteVisits = allSv.filter(v => !v.archived); archivedSiteVisits = allSv.filter(v => v.archived);
   engineers = e.map(eFrom); jobs = j.map(jFrom); updates = u.map(uFrom); activity = a.map(aFrom);

@@ -484,6 +484,13 @@
       "when": 1798302562391,
       "tag": "0068_own_scoped_reports_tasks_messages_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798303123601,
+      "tag": "0069_security_hardening_selected_findings",
+      "breakpoints": true
     }
   ]
 }
