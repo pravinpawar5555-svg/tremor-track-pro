@@ -1264,18 +1264,23 @@ function ActivityForm({
               />
             </Field>
             <Field label="Engineer">
-              <Select
-                aria-label="Activity engineer"
-                disabled={!manager}
-                value={a.engineer_id}
-                onChange={(e) => set({ engineer_id: e.target.value })}
-              >
-                {engineers.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
+              {manager ? (
+                <Select
+                  aria-label="Activity engineer"
+                  value={a.engineer_id}
+                  onChange={(e) => set({ engineer_id: e.target.value })}
+                >
+                  {engineers.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <p aria-label="Activity engineer" className="py-2 font-medium">
+                  {engineers.find((e) => e.id === a.engineer_id)?.name || "You"}
+                </p>
+              )}
             </Field>
             <div className={cn("sm:col-span-2", !advanced && "hidden md:block")}>
               <Field label="Category">

@@ -42,7 +42,7 @@ async def main():
    card=page.get_by_role('article').filter(has_text=label).filter(visible=True)
    await card.get_by_role('button',name='Update' if mobile else 'Update activity',exact=True).click()
    await expect(page.get_by_role('textbox',name='Planned work',exact=True)).to_be_enabled()
-   await expect(page.get_by_role('combobox',name='Activity engineer',exact=True)).to_be_disabled()
+   await expect(page.get_by_role('combobox',name='Activity engineer',exact=True)).to_have_count(0)
    if mobile: await page.get_by_role('button',name='Add output, timing & follow-up details',exact=True).click()
    await page.get_by_role('textbox',name='Actual work completed / output',exact=True).fill(output)
    await page.get_by_role('combobox',name='Activity status',exact=True).select_option('completed')
