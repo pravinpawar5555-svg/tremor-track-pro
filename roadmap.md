@@ -1,3 +1,7 @@
+# Execution daily work without approval
+- [x] Remove submitted-day locks in the activity validator and desktop/phone entry forms; preserve access and history.
+- [x] All 222 regression tests pass; temporary Execution login verified desktop/phone add/edit after submission, completion/reload, audit history, denied reassignment and ordinary Daily Work task create/complete/reload. Temporary records removed.
+
 # Customer ownership & technical support integration
 - [x] Protected independent SPOC/backup allocation, reviewed 37-name mapping and append-only history; no credential import.
 - [x] My Customers, shared technical communication, configurable contact cycles, support lifecycle and private attachments.

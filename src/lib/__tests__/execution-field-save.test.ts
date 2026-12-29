@@ -34,4 +34,19 @@ describe("Field activity saves", () => {
       saveFieldActivity({ ...blankActivity("2026-12-25", "e1"), planned_work: "Customer call" }),
     ).rejects.toThrow("Denied");
   });
+  it("saves an engineer's edited output without a manager correction note", async () => {
+    const a = {
+      ...blankActivity("2026-12-29", "e1"),
+      id: "saved",
+      planned_work: "Configure dashboard",
+      actual_output: "Dashboard configured",
+      status: "completed" as const,
+    };
+    mock.single.mockResolvedValue({ data: a, error: null });
+    expect(await saveFieldActivity(a)).toEqual(a);
+    expect(mock.update).toHaveBeenCalledWith(expect.objectContaining({
+      actual_output: "Dashboard configured", status: "completed", correction_note: "",
+    }));
+    expect(mock.eq).toHaveBeenCalledWith("id", "saved");
+  });
 });

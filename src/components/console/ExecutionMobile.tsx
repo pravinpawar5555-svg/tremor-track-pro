@@ -508,7 +508,7 @@ export function MobileToday({
         <h2 className="font-semibold text-ink">Daily work submission</h2>
         <p className="mt-2 text-sm text-mute">
           {submission
-            ? `Submitted ${new Date(submission.submitted_at).toLocaleString("en-GB")}. Corrections preserve history.`
+            ? `Submitted ${new Date(submission.submitted_at).toLocaleString("en-GB")}. You can still add and edit work; changes preserve history.`
             : "Review outputs and tomorrow’s follow-ups before submitting."}
         </p>
         <Button variant="solid" className="mt-3 w-full justify-center" onClick={onReview}>
@@ -621,8 +621,8 @@ export function MobileDailyReview({
           </p>
         )}
         <p className="mt-4 text-xs text-mute">
-          Unfinished work stays unfinished. Submission locks standalone activities; authorized
-          manager corrections require a reason. Copying a summary does not submit the day.
+          Unfinished work stays unfinished. You can still add and edit activities after submission,
+          without manager approval. Changes preserve history. Copying a summary does not submit the day.
         </p>
         <div className="execution-sticky-action mt-5 grid gap-2">
           <Button

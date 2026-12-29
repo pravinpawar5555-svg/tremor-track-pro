@@ -646,7 +646,7 @@ export function ExecutionFieldWork({
             onLocation={setPreferredLocation}
             onFilter={(status) => setFilter({ status })}
             submission={submission}
-            locked={!!submission && !manager}
+            locked={false}
             onAdd={add}
             onVisit={() => onSearch({ tab: "visits", action: "visit" })}
             onReview={() => setReviewOpen(true)}
@@ -699,8 +699,7 @@ export function ExecutionFieldWork({
             {submission ? (
               <div className="rounded-lg bg-sev-low/10 p-3 text-sm text-sev-low">
                 <CheckCircle2 className="mr-2 inline size-4" />
-                Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}. Standalone
-                activities are locked; manager corrections require a reason.
+                Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}. You can still add and edit activities; changes are recorded in history.
               </div>
             ) : null}
             <div className="grid gap-3 md:grid-cols-2">
@@ -711,7 +710,7 @@ export function ExecutionFieldWork({
                   engineers={e.engineerIds.map(nameOf).join(", ")}
                   plant={plantOf(e.plantId)?.name || e.customer}
                   onOpen={() => openEntry(e)}
-                  locked={!!submission && !manager}
+                  locked={false}
                 />
               ))}
             </div>
@@ -727,8 +726,8 @@ export function ExecutionFieldWork({
               <Panel title="Submit daily update">
                 <div className="grid gap-3 p-4">
                   <p className="text-xs text-mute">
-                    Review your actual output and pending actions first. Submission locks standalone
-                    activities for this day.
+                    Review your actual output and pending actions first. You can still add and edit
+                    activities after submitting. No manager approval is required.
                   </p>
                   <TextArea
                     aria-label="Day submission note"
@@ -1207,7 +1206,6 @@ function ActivityForm({
   const online = useConnection();
   const draft = useExecutionDraft(a, setA, data.currentUserId);
   const set = (p: Partial<FieldActivity>) => setA((a) => ({ ...a, ...p }));
-  const locked = submitted && !manager;
   const save = async (next: FieldActivity) => {
     const error = activityError(next);
     if (error) {
@@ -1256,7 +1254,7 @@ function ActivityForm({
               {saveError}
             </p>
           ) : null}
-          <fieldset disabled={locked || busy || uploading} className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={busy || uploading} className="grid gap-3 sm:grid-cols-2">
             <Field label="Activity date">
               <TextInput
                 aria-label="Activity date"
@@ -1390,8 +1388,8 @@ function ActivityForm({
               </Field>
             </div>
             <div className="sm:col-span-2">
-              <ActivityCallFields activity={a} onChange={set} disabled={locked || busy} />
-              <ActivityTechnicalFields activity={a} onChange={set} disabled={locked || busy} />
+              <ActivityCallFields activity={a} onChange={set} disabled={busy} />
+              <ActivityTechnicalFields activity={a} onChange={set} disabled={busy} />
             </div>
             <button
               type="button"
@@ -1489,15 +1487,15 @@ function ActivityForm({
                   engineer={a.engineer_id}
                   onChange={(attachments) => set({ attachments })}
                   onBusy={setUploading}
-                  disabled={locked || busy || !online}
+                  disabled={busy || !online}
                 />
               </Field>
             </div>
-            {manager && submitted ? (
+            {submitted ? (
               <div className="sm:col-span-2">
-                <Field label="Manager correction reason *">
+                <Field label="Change note (optional)">
                   <TextArea
-                    aria-label="Manager correction reason"
+                    aria-label="Activity change note"
                     value={a.correction_note}
                     onChange={(e) => set({ correction_note: e.target.value })}
                   />
@@ -1505,19 +1503,16 @@ function ActivityForm({
               </div>
             ) : null}
           </fieldset>
-          {locked ? (
-            <p className="text-xs text-mute">
-              Submitted work is read-only. Ask your manager for a recorded correction.
-            </p>
-          ) : (
-            <div className="execution-sticky-action flex flex-wrap gap-2">
+          <p className="text-xs text-mute">
+            No manager approval is required. Saved changes preserve the original date and history.
+          </p>
+          <div className="execution-sticky-action flex flex-wrap gap-2">
               <Button
                 variant="solid"
                 disabled={
                   busy ||
                   uploading ||
-                  !online ||
-                  (manager && submitted && !a.correction_note.trim())
+                  !online
                 }
                 onClick={() => void save(a)}
               >
@@ -1539,8 +1534,7 @@ function ActivityForm({
                 </Button>
               ) : null}
               <Button disabled={busy || uploading} onClick={onClose}>Cancel</Button>
-            </div>
-          )}
+          </div>
           {carry ? (
             <div className="grid gap-2 rounded-md bg-base p-3">
               <p className="text-xs">
