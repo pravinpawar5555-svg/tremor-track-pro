@@ -99,6 +99,7 @@ export function ExecutionMobileNav({
               { tab: "customers", label: "My Customers" },
               { tab: "support", label: "Support Requests" },
               { tab: "visits", label: "Site Visits" },
+              { tab: "review", label: "Meeting Review" },
               { tab: "leads", label: "Execution Leads" },
               ...(manager
                 ? [

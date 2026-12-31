@@ -251,3 +251,27 @@
   .execution-mobile-shell > header > div:last-child > a,
   .execution-mobile-shell > header > div:last-child > span { display: none; }
 }
+
+/* Only the selected meeting document prints, never the surrounding portal. */
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body:has(.execution-review-document) * { visibility: hidden; }
+  body:has(.execution-review-document) .execution-review-document,
+  body:has(.execution-review-document) .execution-review-document * { visibility: visible; }
+  body:has(.execution-review-document) .execution-review-document {
+    position: absolute; inset: 0 auto auto 0; width: 100%; border-radius: 0;
+    box-shadow: none; background: white; color: #141a22;
+    print-color-adjust: exact;
+  }
+  body:has(.execution-review-document) .review-controls,
+  body:has(.execution-review-document) nav,
+  body:has(.execution-review-document) aside { display: none; }
+  .execution-review-document .review-brand { border-radius: 0; background: #182C54; color: white; }
+  .execution-review-document .review-table-wrap { overflow: visible; }
+  .execution-review-document .review-table { table-layout: fixed; font-size: 8pt; }
+  .execution-review-document .review-table td { min-width: 0; max-width: none; overflow-wrap: anywhere; }
+  .execution-review-document .review-table th { overflow-wrap: anywhere; }
+  .execution-review-document .review-table thead { display: table-header-group; background: #182C54; color: white; }
+  .execution-review-document tr, .execution-review-document .review-scorecards, .execution-review-document .review-metadata { break-inside: avoid; }
+  .execution-review-document h3 { break-after: avoid; }
+}

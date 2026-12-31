@@ -1,3 +1,4 @@
+import { ExecutionReview } from "@/components/console/ExecutionReview";
 import { CustomerSupport } from "@/components/console/CustomerSupport";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -131,7 +132,7 @@ export const Route = createFileRoute("/_authenticated/execution")({
   component: ExecutionPage,
 });
 
-type Tab = "overview" | "daily" | "history" | "leads" | "schedule" | "jobs" | "visits" | "team" | "customers" | "support" | "allocation";
+type Tab = "review" | "overview" | "daily" | "history" | "leads" | "schedule" | "jobs" | "visits" | "team" | "customers" | "support" | "allocation";
 const iso = (v: string | null | undefined) => v ?? undefined;
 const closed = (s: ExecStatus) => s === "completed" || s === "cancelled";
 
@@ -202,6 +203,7 @@ function ExecutionPage() {
   const navigateTab = Route.useNavigate();
   const defaultTab = search.add === "visit" ? "visits" : manager ? "overview" : "daily";
   const tab: Tab = [
+    "review",
     "customers",
     "support",
     "allocation",
@@ -283,6 +285,7 @@ function ExecutionPage() {
     { v: "leads", label: `Leads (${leadCount})` },
     ...(manager ? [{ v: "team" as Tab, label: "Team" }] : []),
     { v: "history", label: "Work History" },
+    { v: "review", label: "Meeting Review" },
   ];
 
   return (
@@ -302,7 +305,7 @@ function ExecutionPage() {
         />
       </div>
       <div className="mb-4 grid gap-3 md:hidden">
-        {!["daily", "schedule", "history"].includes(tab) ? (
+        {!["daily", "schedule", "history", "review"].includes(tab) ? (
           <h1 className="text-2xl font-semibold">
             {tab === "overview"
               ? "Execution Control Center"
@@ -366,6 +369,7 @@ function ExecutionPage() {
         />
       ) : (
         <>
+          {tab === "review" ? <ExecutionReview search={search} onSearch={fieldSearch} /> : null}
           {["overview", "daily", "history", "schedule"].includes(tab) ? (
             <ExecutionFieldWork
               mode={tab === "schedule" ? "planner" : (tab as "overview" | "daily" | "history")}

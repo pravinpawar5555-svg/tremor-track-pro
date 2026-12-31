@@ -1,3 +1,7 @@
+# Execution meeting review
+- [x] Add weekly/monthly/quarterly/custom review with scoped engineer data and MOM branding; keep Excel unchanged, no sign-off.
+- [x] 252 tests pass, clean build. Temporary manager/engineer checks verify date presets/custom/invalid dates, engineer scoping, reload, phone navigation, downloaded PDFs and print. Six generated PDF pages and printed page inspected; repeated headers fixed, no overlap or clipped data found. Temporary test data removed.
+
 # Workload types and missing daily updates
 - [x] Show every recorded work location in planner day cards, with leave/WFH/holiday labels on desktop and phone.
 - [x] Derive working-day pending updates without requiring activity rows; engineer banner and bell count clear after submission, manager can open days and manually remind through WhatsApp.
