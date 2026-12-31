@@ -70,6 +70,7 @@ export interface FieldSearch {
   from?: string;
   to?: string;
   customer?: string;
+  plant?: string;
   branch?: string;
   type?: string;
   status?: string;

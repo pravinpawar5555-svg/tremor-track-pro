@@ -1,3 +1,4 @@
+import { ExecutionOperations } from "@/components/console/ExecutionOperations";
 import { ExecutionReview } from "@/components/console/ExecutionReview";
 import { CustomerSupport } from "@/components/console/CustomerSupport";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
@@ -98,6 +99,7 @@ export const Route = createFileRoute("/_authenticated/execution")({
       "from",
       "to",
       "customer",
+      "plant",
       "branch",
       "type",
       "status",
@@ -370,9 +372,10 @@ function ExecutionPage() {
       ) : (
         <>
           {tab === "review" ? <ExecutionReview search={search} onSearch={fieldSearch} /> : null}
-          {["overview", "daily", "history", "schedule"].includes(tab) ? (
+          {tab === "overview" ? <ExecutionOperations search={search} /> : null}
+          {["daily", "history", "schedule"].includes(tab) ? (
             <ExecutionFieldWork
-              mode={tab === "schedule" ? "planner" : (tab as "overview" | "daily" | "history")}
+              mode={tab === "schedule" ? "planner" : (tab as "daily" | "history")}
               search={search}
               onSearch={fieldSearch}
               onJob={setOpenId}

@@ -1,7 +1,6 @@
-import { CustomerCoverageSummary } from "./CustomerSupport";
-import { Link, getRouteApi } from "@tanstack/react-router";
-import { TeamDayUpdates } from "./ExecutionDayUpdates";
-import { useDaySubmissions } from "@/lib/execution-field-data";
+import { ExecutionOperations } from "./ExecutionOperations";
+import type { FieldSearch } from "./ExecutionFieldWork";
+import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Activity, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileWarning, Handshake, MessageSquare, Search, ShieldAlert, Users, Wrench, type LucideIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -116,7 +115,7 @@ const closeGap = (j: ExecJob) => (j.aip !== "yes" ? "AIP sheet pending" : !j.rep
 const jobOverdue = (j: ExecJob) => jobOpen(j) && !!jobEnd(j) && jobEnd(j) < TODAY;
 
 /* ------------------------------------------------------------ main */
-export function ManagerDashboard({ data, view, onView, csExtra }: { data: AppData; view: ManagerView; onView: (v: ManagerView) => void; csExtra?: ReactNode }) {
+export function ManagerDashboard({ data, view, onView, csExtra, operationsSearch = {} }: { operationsSearch?: FieldSearch; data: AppData; view: ManagerView; onView: (v: ManagerView) => void; csExtra?: ReactNode }) {
   const [period, setPeriod] = useState<Period>("7d");
   const m = useModel(data);
   const titles: Record<ManagerView, [string, string]> = {
@@ -136,7 +135,7 @@ export function ManagerDashboard({ data, view, onView, csExtra }: { data: AppDat
         <Seg value={view} onChange={onView} options={[{ id: "overview", label: "Management Overview" }, { id: "cs", label: "Customer Success" }, { id: "execution", label: "Execution" }]} />
         <Button asChild variant="outline" size="sm"><Link to="/engineers"><Users />Team workload<ArrowRight /></Link></Button>
       </div>
-      {view === "overview" ? <Overview m={m} period={period} /> : view === "cs" ? <CustomerSuccess m={m} period={period} extra={csExtra} /> : <Execution m={m} period={period} />}
+      {view === "overview" ? <Overview m={m} period={period} /> : view === "cs" ? <CustomerSuccess m={m} period={period} extra={csExtra} /> : <ExecutionOperations management search={operationsSearch} horizon={periodDays[period]} />}
     </div>
   );
 }
@@ -437,140 +436,6 @@ function CustomerSuccess({ m, period, extra }: { m: Model; period: Period; extra
 }
 
 /* ------------------------------------------------------------ EXECUTION */
-function Execution({ m, period }: { m: Model; period: Period }) {
-  const { data, ex } = m;
-  const [eng, setEng] = useState("all");
-  const engs = ex.engineers.filter((e) => e.status === "active");
-  const nameOf = (id: string) => ex.engineers.find((e) => e.id === id)?.name ?? "Unassigned";
-  const { user } = getRouteApi("/_authenticated").useRouteContext();
-  const dayUpdates = useDaySubmissions(user.id, TODAY, true);
-  const jobs = ex.jobs.filter((j) => eng === "all" || j.assignedEngineerId === eng || j.secondaryEngineerId === eng);
-  const by = (s: ReturnType<typeof jobStage>) => jobs.filter((j) => jobStage(j) === s);
-  const cols = [
-    { id: "scheduled" as const, l: "Scheduled", t: "blue" as Tone, list: by("scheduled") },
-    { id: "progress" as const, l: "In Progress", t: "purple" as Tone, list: by("progress") },
-    { id: "blocked" as const, l: "Pending / Blocked", t: "orange" as Tone, list: by("blocked") },
-    { id: "close" as const, l: "Ready to Close", t: "green" as Tone, list: by("close") },
-  ];
-  const overdue = jobs.filter(jobOverdue);
-  const blockers: [string, number][] = [
-    ["Customer Confirmation", by("blocked").filter((j) => j.pendingReason.startsWith("Customer")).length],
-    ["Material Pending", by("blocked").filter((j) => j.pendingReason.startsWith("Material")).length],
-    ["Site Not Ready", by("blocked").filter((j) => j.pendingReason.startsWith("Site")).length],
-    ["Network / IT Support", by("blocked").filter((j) => j.pendingReason.startsWith("Network")).length],
-    ["Access / Permission", by("blocked").filter((j) => j.pendingReason.startsWith("Access")).length],
-    ["Configuration Pending", jobs.filter((j) => jobOpen(j) && (j.pendingReason.startsWith("Configuration") || (jobStage(j) === "close" && j.configuration !== "yes"))).length],
-    ["AIP Sheet Pending", by("close").filter((j) => j.aip !== "yes").length],
-    ["Report Link Missing", by("close").filter((j) => !j.reportLink).length],
-  ];
-  const maxB = Math.max(1, ...blockers.map((b) => b[1]));
-  const horizon = shiftDate(TODAY, Math.max(7, periodDays[period]));
-  const upcoming = jobs.filter((j) => jobOpen(j) && jobDate(j) >= TODAY && jobDate(j) <= horizon).sort((a, b) => (jobDate(a) < jobDate(b) ? -1 : 1));
-  const monthStart = TODAY.slice(0, 8) + "01";
-  const doneMonth = jobs.filter((j) => j.status === "completed" && (j.completedAt ?? j.actualEnd ?? "").slice(0, 10) >= monthStart);
-  const output: [string, number][] = [
-    ["Jobs Completed", doneMonth.length],
-    ["Sensors Installed", doneMonth.reduce((s, j) => s + (j.sensorsInstalled || 0), 0)],
-    ["Machines Covered", doneMonth.reduce((s, j) => s + (j.machinesCovered || 0), 0)],
-    ["Demo Jobs", doneMonth.filter((j) => j.installationType === "demo").length],
-    ["Order Jobs", doneMonth.filter((j) => j.installationType === "order").length],
-    ["Troubleshooting", doneMonth.filter((j) => j.installationType === "troubleshooting").length],
-  ];
-  const svMonth = ex.siteVisits.filter((v) => v.visitDate >= monthStart && v.visitDate <= TODAY && (eng === "all" || v.engineerIds.includes(eng)));
-  const svStats: [string, number][] = [
-    ["Site Visits", svMonth.length],
-    ["Factory Inspections", svMonth.filter((v) => v.visitType === "factory_inspection").length],
-    ["Sensor Collections", svMonth.filter((v) => v.visitType === "sensor_collection").length],
-    ["Sensors Collected", svMonth.reduce((s, v) => s + v.sensorsCollected, 0)],
-    ["Other Visits", svMonth.filter((v) => !["factory_inspection", "sensor_collection"].includes(v.visitType)).length],
-    ["Follow-ups Pending", svMonth.filter((v) => v.outcome !== "completed").length],
-  ];
-  const jp = (j: ExecJob) => j.plantName || plantName(data, j.plantId) || j.customerName;
-
-  return (
-    <>
-      <CustomerCoverageSummary />
-      <div className="mb-3 flex justify-end">
-        <Select className="w-52" value={eng} onChange={(e) => setEng(e.target.value)} aria-label="Execution Engineer">
-          <option value="all">All Execution Engineers</option>
-          {engs.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </Select>
-      </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {cols.map((c) => <Card key={c.id} label={c.l} value={c.list.length} t={c.t} icon={c.id === "scheduled" ? CalendarDays : c.id === "progress" ? Wrench : c.id === "blocked" ? ShieldAlert : CheckCircle2} />)}
-        <Card label="Overdue" value={overdue.length} hint="Past planned date" t="red" icon={Clock3} />
-      </div>
-
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <Panel title="Execution Pipeline" meta={<Link to="/execution" className="text-signal">Open Execution →</Link>}>
-          <div className="grid gap-3 p-3 md:grid-cols-2 2xl:grid-cols-4">
-            {cols.map((c) => (
-              <div key={c.id} className="rounded-lg bg-base p-2 ring-1 ring-line/60">
-                <div className="mb-2 flex items-center justify-between px-1"><Badge t={c.t}>{c.l}</Badge><span className="num text-xs text-mute">{c.list.length}</span></div>
-                <div className="grid gap-1.5">
-                  {c.list.slice(0, 5).map((j) => (
-                    <Link key={j.id} to="/execution" className="rounded-md bg-panel px-2.5 py-2 text-xs ring-1 ring-line/60 hover:ring-signal/40">
-                      <div className="truncate text-sm font-medium">{jp(j)}</div>
-                      <div className="text-mute">
-                        {installTypeLabel[j.installationType]} · {c.id === "blocked" ? j.pendingReason || "Reason not given" : c.id === "close" ? closeGap(j) : c.id === "progress" ? nameOf(j.assignedEngineerId) : jobDate(j) ? fmtDate(jobDate(j)) : "Date not set"}
-                      </div>
-                    </Link>
-                  ))}
-                  {c.list.length > 5 ? <div className="px-1 text-[11px] text-mute">+{c.list.length - 5} more</div> : null}
-                  {!c.list.length ? <div className="px-1 py-2 text-[11px] text-mute">None</div> : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-
-        <div className="grid gap-4">
-          <TeamDayUpdates compact engineers={engs.filter((e) => eng === "all" || e.id === eng)} submissions={dayUpdates.data ?? []} date={TODAY} />
-          <Panel title="Execution Blockers">
-            <div className="grid gap-2 px-4 py-3">
-              {blockers.map(([l, v]) => (
-                <div key={l} className="grid grid-cols-[1fr_auto] items-center gap-x-3 text-sm">
-                  <span className={v ? "" : "text-mute"}>{l}</span><span className="num font-semibold">{v}</span>
-                  <div className="col-span-2 mt-0.5 h-1.5 overflow-hidden rounded-full bg-line/60"><div className="h-full rounded-full bg-sev-high" style={{ width: `${(v / maxB) * 100}%` }} /></div>
-                </div>
-              ))}
-            </div>
-          </Panel>
-          <Panel title="This Month — Execution Output">
-            <div className="grid grid-cols-3 gap-2 px-4 py-3">
-              {output.map(([l, v]) => <div key={l} className="rounded-md bg-base px-2 py-2 text-center ring-1 ring-line/60"><div className="num text-lg font-semibold">{v}</div><div className="text-[10px] leading-tight text-mute">{l}</div></div>)}
-            </div>
-          </Panel>
-          <Panel title="This Month — Non-job Site Visits" meta={<Link to="/execution" className="text-signal">Open →</Link>}>
-            <div className="grid grid-cols-3 gap-2 px-4 py-3">
-              {svStats.map(([l, v]) => <div key={l} className="rounded-md bg-base px-2 py-2 text-center ring-1 ring-line/60"><div className="num text-lg font-semibold">{v}</div><div className="text-[10px] leading-tight text-mute">{l}</div></div>)}
-            </div>
-          </Panel>
-        </div>
-      </div>
-
-      <Panel className="mt-4" title={`Upcoming Execution — Next ${Math.max(7, periodDays[period])} Days`}>
-        <div className="hidden grid-cols-[0.6fr_1.4fr_0.8fr_1.4fr_1fr_0.8fr] gap-3 border-b border-line/60 px-4 py-2 text-[11px] text-mute md:grid">
-          <span>Date</span><span>Plant</span><span>Job Type</span><span>Details</span><span>Owner</span><span>Status</span>
-        </div>
-        <div className="divide-y divide-line/60">
-          {upcoming.map((j) => (
-            <Link key={j.id} to="/execution" className="grid gap-1 px-4 py-2 text-sm hover:bg-black/[0.03] md:grid-cols-[0.6fr_1.4fr_0.8fr_1.4fr_1fr_0.8fr] md:items-center md:gap-3">
-              <span className="num text-xs font-semibold">{fmtDate(jobDate(j))}</span>
-              <span className="font-medium">{jp(j)}</span>
-              <span className="text-xs">{installTypeLabel[j.installationType]}</span>
-              <span className="truncate text-xs text-mute">{j.scheduleNotes || j.notes || "—"}</span>
-              <span className="text-xs text-mute">{nameOf(j.assignedEngineerId)}</span>
-              <span><Badge t="blue">{execStatusLabel[j.status]}</Badge></span>
-            </Link>
-          ))}
-          {!upcoming.length ? <Empty>No execution scheduled in this window.</Empty> : null}
-        </div>
-      </Panel>
-    </>
-  );
-}
-
 function BusinessPipeline() {
   const { opps } = useOpps();
   const live = opps.filter((o) => !o.archived);

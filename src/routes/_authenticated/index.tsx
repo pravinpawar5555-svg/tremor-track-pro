@@ -42,7 +42,9 @@ export const Route = createFileRoute("/_authenticated/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { view?: ManagerView | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { view?: ManagerView | undefined; engineer?: string; span?: string } => ({
+    ...(typeof s["engineer"] === "string" ? { engineer: s["engineer"] } : {}),
+    ...(typeof s["span"] === "string" ? { span: s["span"] } : {}),
     view: s["view"] === "cs" || s["view"] === "execution" || s["view"] === "overview" ? s["view"] : undefined,
   }),
   component: Dashboard,
@@ -238,10 +240,11 @@ function Dashboard() {
 }
 
 function ManagerHome({ data }: { data: AppData }) {
-  const { view } = Route.useSearch();
+  const { view, engineer, span } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <ManagerDashboard
+      operationsSearch={{ ...(engineer ? { engineer } : {}), ...(span ? { span } : {}) }}
       data={data}
       view={view ?? "overview"}
       onView={(v) => void navigate({ search: { view: v === "overview" ? undefined : v }, replace: true })}

@@ -1,3 +1,7 @@
+# Execution operations control center
+- [x] Separate management exceptions/commitments from operational assignments, pipeline, equipment progress and engineer planning; reuse saved records and existing access rules.
+- [x] Temporary manager checks verify total/overdue/week/plant drilldowns, date/engineer persistence and desktop/phone layouts. Browser-only sample records verify populated exception/progress states; temporary Execution engineer checks verify own assignments, full daily note, URL scoping and phone reload. No sample jobs were saved; temporary profile/role/staff entry removed. 261 regression tests pass; clean build.
+
 # Execution meeting review
 - [x] Add weekly/monthly/quarterly/custom review with scoped engineer data and MOM branding; keep Excel unchanged, no sign-off.
 - [x] 252 tests pass, clean build. Temporary manager/engineer checks verify date presets/custom/invalid dates, engineer scoping, reload, phone navigation, downloaded PDFs and print. Six generated PDF pages and printed page inspected; repeated headers fixed, no overlap or clipped data found. Temporary test data removed.
