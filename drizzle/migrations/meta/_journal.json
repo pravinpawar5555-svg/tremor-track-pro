@@ -505,6 +505,13 @@
       "when": 1798676105640,
       "tag": "0071_execution_day_update_editable",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798683732296,
+      "tag": "0072_customer_allocation_equipment_totals",
+      "breakpoints": true
     }
   ]
 }

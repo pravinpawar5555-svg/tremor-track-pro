@@ -1,4 +1,4 @@
-import { CustomerSupport } from "@/components/console/CustomerSupport";
+import { CustomerAllocation } from "@/components/console/CustomerAllocation";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/console/AppShell";
@@ -25,20 +25,21 @@ import { engineerName } from "@/lib/store";
 const roleLabel: Record<Engineer["role"], string> = { analyst: "Customer Success Engineer", manager: "Manager", execution: "Execution Engineer" };
 
 export const Route = createFileRoute("/_authenticated/engineers")({
+  validateSearch: (s: Record<string, unknown>): { tab?: string | undefined; q?: string | undefined; owner?: string | undefined; customer?: string | undefined; plant?: string | undefined; allocation?: string | undefined; balance?: string | undefined } => Object.fromEntries(["tab","q","owner","customer","plant","allocation","balance"].filter(k => typeof s[k] === "string" && s[k]).map(k => [k,s[k]])),
   head: () => ({
     meta: [
-      { title: "Engineer Activity — Forbes Marshall CM Portal" },
+      { title: "Engineers & Customer Allocation — Forbes Marshall CM Portal" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:
-          "Engineer-wise record of daily tasks completed and reports sent on time.",
+          "Customer ownership, engineer workload, allocation history and team accountability.",
       },
-      { property: "og:title", content: "Engineer Activity — Forbes Marshall CM Portal" },
+      { property: "og:title", content: "Engineers & Customer Allocation — Forbes Marshall CM Portal" },
       {
         property: "og:description",
-        content: "Accountability view per engineer: daily tasks and report delivery performance.",
+        content: "Customer ownership and workload overview with reviewed plant reassignment and allocation history.",
       },
     ],
   }),
@@ -53,7 +54,9 @@ function EngineersPage() {
   const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null);
   const [confirmId, setConfirmId] = useState("");
   const [moveTo, setMoveTo] = useState("");
-  const [tab, setTab] = useState<"overview" | "engineers" | "workload" | "activity" | "allocation">("overview");
+  const search = Route.useSearch(), navigate = Route.useNavigate();
+  const tab = ["overview", "engineers", "workload", "activity", "allocation"].includes(search.tab ?? "") ? search.tab : "overview";
+  const setTab = (tab: string) => { void navigate({search: prev => ({...prev,tab})}); };
   const [accountSearch, setAccountSearch] = useState("");
   const [accountStatus, setAccountStatus] = useState("all");
 
@@ -103,7 +106,7 @@ function EngineersPage() {
       <div className="mb-5 flex gap-2 overflow-x-auto border-b border-line pb-3">
         {([{ id: "allocation", label: "Customer Allocation", icon: ShieldCheck }, { id: "overview", label: "Team overview", icon: LayoutDashboard }, { id: "workload", label: "Workload", icon: CalendarDays }, { id: "activity", label: "Activity", icon: ActivityIcon }, { id: "engineers", label: "Team & accounts", icon: ShieldCheck }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant={tab === id ? "solid" : "ghost"} className="shrink-0" onClick={() => setTab(id)}><Icon className="size-4" />{label}{id === "engineers" && pendingUsers.length ? <span className="num">{pendingUsers.length}</span> : null}</Button>)}
       </div>
-      {tab === "allocation" ? <CustomerSupport mode="allocation" /> : null}
+      {tab === "allocation" ? <CustomerAllocation /> : null}
       {tab === "overview" && <EngineerMonitoring onWorkload={() => setTab("workload")} />}
       {tab === "workload" ? <Workload data={data} myName={engineerName(data, data.currentUserId) || "Manager"} /> : null}
       {tab === "activity" ? <Activity /> : null}

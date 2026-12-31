@@ -2838,6 +2838,15 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      customer_allocation_equipment: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          gateways: number
+          machines: number
+          plant_id: string
+          sensors: number
+        }[]
+      }
       exec_plant_open: { Args: { p_id: string }; Returns: boolean }
       execution_directory: {
         Args: Record<PropertyKey, never>

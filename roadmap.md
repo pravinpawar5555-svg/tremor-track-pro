@@ -1,3 +1,10 @@
+# Customer Allocation control view
+- [x] Add engineer ownership cards, equipment totals, workload comparison, actionable gaps, searchable customer register and scoped history.
+- [x] Reuse protected individual/bulk reviewed reassignment; preserve backup/contact settings unless explicitly edited.
+- [x] Verify filters, review/cancel, counts, desktop/phone and access boundaries; run regression tests.
+
+- [x] All 269 regression tests pass; clean build. Temporary manager checks verified engineer drilldown, filter/reload persistence, detail/history, filtered CSV, review/cancel and individual/bulk/phone cloud saves. Backup/contact retention and append-only history confirmed from saved rows. Execution and Customer Success checks denied manager totals/reassignment and hid allocation on desktop/phone. Screenshots inspected; all temporary plant/history/alert/engineer/profile/role counts are zero.
+
 # Execution operations control center
 - [x] Separate management exceptions/commitments from operational assignments, pipeline, equipment progress and engineer planning; reuse saved records and existing access rules.
 - [x] Temporary manager checks verify total/overdue/week/plant drilldowns, date/engineer persistence and desktop/phone layouts. Browser-only sample records verify populated exception/progress states; temporary Execution engineer checks verify own assignments, full daily note, URL scoping and phone reload. No sample jobs were saved; temporary profile/role/staff entry removed. 261 regression tests pass; clean build.
