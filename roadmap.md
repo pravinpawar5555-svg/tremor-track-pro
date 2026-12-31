@@ -2,7 +2,7 @@
 - [x] Show every recorded work location in planner day cards, with leave/WFH/holiday labels on desktop and phone.
 - [x] Derive working-day pending updates without requiring activity rows; engineer banner and bell count clear after submission, manager can open days and manually remind through WhatsApp.
 - [x] 240 tests pass; temporary manager/engineer checks at simulated afternoon timing verify banners, bell, manual WhatsApp links, phone review/submission clearing and reload; desktop/phone Schedule planner checked, temporary records removed.
-- [ ] Reminder start time awaits the user; using 4 PM India time meanwhile.
+- [x] User chose 5 PM India time; timing and displayed reminder text updated together.
 
 # Direct Execution assignment in Plant Edit
 - [x] Manager selects an existing Execution engineer for the exact edited plant, reviews the change and saves with a reason and effective date; backup/contact settings and other work stay untouched.

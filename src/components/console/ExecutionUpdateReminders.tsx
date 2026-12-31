@@ -74,7 +74,7 @@ export function ExecutionReminderList({ compact = false }: { compact?: boolean }
           : "Your daily work update for today is pending"}
       </h3>
       <p className="mt-1 text-xs text-mute">
-        {r.date} · Reminder from 4 PM India time. Approved leave, holidays and off days excluded.
+        {r.date} · Reminder from 5 PM India time. Approved leave, holidays and off days excluded.
         This is not attendance.
       </p>
       <div className="mt-2 grid gap-2">

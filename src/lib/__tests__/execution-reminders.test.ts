@@ -12,7 +12,7 @@ const settings: WorkloadSettings = {
   holidayNames: {},
 };
 const date = "2026-12-31";
-const after = new Date("2026-12-31T10:30:00Z");
+const after = new Date("2026-12-31T11:30:00Z");
 const state = (
   submissions: DaySubmission[] = [],
   leaves: Leave[] = [],
@@ -22,8 +22,9 @@ const state = (
 ) => dailyUpdateState("e1", d, submissions, leaves, rules, now);
 describe("Execution daily-update reminders", () => {
   it("reminds even when no activity has been entered", () => expect(state()).toBe("pending"));
-  it("starts at 4 PM India time, not before", () => {
-    expect(state([], [], settings, new Date("2026-12-31T10:29:00Z"))).toBe("due-later");
+  it("starts at 5 PM India time, not before", () => {
+    expect(state([], [], settings, new Date("2026-12-31T11:29:00Z"))).toBe("due-later");
+    expect(state([], [], settings, new Date("2026-12-31T10:30:00Z"))).toBe("due-later");
     expect(state()).toBe("pending");
   });
   it("uses the India date across UTC midnight", () =>

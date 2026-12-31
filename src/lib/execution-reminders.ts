@@ -1,7 +1,7 @@
 import type { DaySubmission } from "./execution-field";
 import { leaveOn, type Leave, type WorkloadSettings } from "./workload";
 
-export const DAILY_REMINDER_HOUR = 16;
+export const DAILY_REMINDER_HOUR = 17;
 export function indiaClock(now: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
