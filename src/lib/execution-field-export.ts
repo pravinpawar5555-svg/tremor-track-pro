@@ -35,6 +35,7 @@ export async function exportFieldHistory(input: {
   visits: ExecSiteVisit[];
   jobs: ExecJob[];
   summaries: Summary[];
+  submissions?: { engineer_id: string; work_date: string; note: string }[];
   engineers: ExecEngineer[];
   plants: Plant[];
   excel: boolean;
@@ -73,6 +74,19 @@ export async function exportFieldHistory(input: {
       e.pending,
       e.next,
       e.source,
+    ]),
+    ...(input.submissions ?? []).map((s) => [
+      s.work_date,
+      eng([s.engineer_id]),
+      "",
+      "Daily update",
+      "",
+      s.note,
+      "",
+      "submitted",
+      "",
+      "",
+      "daily update",
     ]),
   ];
   if (!input.excel) {

@@ -8,7 +8,6 @@ import {
   MapPin,
   Building2,
   ArrowRight,
-  CheckCircle2,
   Clock3,
   Download,
   Plus,
@@ -61,6 +60,7 @@ import {
   useConnection,
 } from "./ExecutionActivityExtras";
 import { cn } from "@/lib/utils";
+import { SubmittedDayNote, TeamDayUpdates, DayUpdateRegister } from "./ExecutionDayUpdates";
 export interface FieldSearch {
   tab?: string;
   job?: string;
@@ -393,6 +393,12 @@ export function ExecutionFieldWork({
           );
         }),
         summaries: metrics,
+        submissions: field.submissions.filter(
+          (s) =>
+            s.work_date >= from &&
+            s.work_date <= to &&
+            (engineer === "all" || s.engineer_id === engineer),
+        ),
         engineers: ex.engineers,
         plants: data.plants,
         excel,
@@ -619,8 +625,13 @@ export function ExecutionFieldWork({
                       )}
                     >
                       {submitted ? "Day submitted" : "Not submitted"} ·{" "}
-                      {latest ? new Date(latest).toLocaleString("en-GB") : "No update time"}
+                      {latest ? new Date(latest).toLocaleString("en-GB") : submitted ? new Date(submitted.submitted_at).toLocaleString("en-GB") : "No update time"}
                     </div>
+                    {submitted?.note ? (
+                      <p className="line-clamp-6 whitespace-pre-wrap break-words text-xs">
+                        {submitted.note}
+                      </p>
+                    ) : null}
                   </button>
                 );
               })}
@@ -666,6 +677,24 @@ export function ExecutionFieldWork({
               }
             }}
           />
+          {engineer === "all" ? (
+            <TeamDayUpdates
+              engineers={engineerList}
+              submissions={field.submissions}
+              date={date}
+              onOpen={(id) => onSearch({ tab: "daily", engineer: id, date })}
+            />
+          ) : submission ? (
+            <SubmittedDayNote
+              key={submission.id + (submission.updated_at || "")}
+              submission={submission}
+              engineer={nameOf(engineer)}
+              editable={!manager && mine?.id === engineer}
+              online={online}
+              busy={field.updateNote.isPending}
+              onSave={(text) => field.updateNote.mutateAsync({ id: submission.id, note: text })}
+            />
+          ) : null}
           <div className="hidden space-y-4 md:block">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -696,12 +725,6 @@ export function ExecutionFieldWork({
                 </div>
               ))}
             </div>
-            {submission ? (
-              <div className="rounded-lg bg-sev-low/10 p-3 text-sm text-sev-low">
-                <CheckCircle2 className="mr-2 inline size-4" />
-                Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}. You can still add and edit activities; changes are recorded in history.
-              </div>
-            ) : null}
             <div className="grid gap-3 md:grid-cols-2">
               {shown.map((e) => (
                 <WorkCard
@@ -717,8 +740,11 @@ export function ExecutionFieldWork({
             {!shown.length ? (
               <Panel>
                 <Empty>
-                  No work planned for this date. Add office, remote or travel work without creating
-                  a job.
+                  {field.submissions.some(
+                    (s) => s.work_date === date && (engineer === "all" || s.engineer_id === engineer),
+                  )
+                    ? "No separate activities were added for this date — the submitted daily update is shown above."
+                    : "No work planned for this date. Add office, remote or travel work without creating a job."}
                 </Empty>
               </Panel>
             ) : null}
@@ -793,7 +819,7 @@ export function ExecutionFieldWork({
             </div>
             <div className="flex gap-2">
               <Button
-                disabled={exporting || !shown.length || summary.isPending || summary.isError}
+                disabled={exporting || (!shown.length && !field.submissions.length) || summary.isPending || summary.isError}
                 onClick={() => void exportHistory(false)}
               >
                 <Download className="mr-1 size-4" />
@@ -808,6 +834,15 @@ export function ExecutionFieldWork({
               </Button>
             </div>
           </div>
+          <DayUpdateRegister
+            submissions={field.submissions.filter(
+              (s) =>
+                s.work_date >= from &&
+                s.work_date <= to &&
+                (engineer === "all" || s.engineer_id === engineer),
+            )}
+            nameOf={nameOf}
+          />
           <Panel title="Date-wise activity register">
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">

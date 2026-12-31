@@ -508,7 +508,7 @@ export function MobileToday({
         <h2 className="font-semibold text-ink">Daily work submission</h2>
         <p className="mt-2 text-sm text-mute">
           {submission
-            ? `Submitted ${new Date(submission.submitted_at).toLocaleString("en-GB")}. You can still add and edit work; changes preserve history.`
+            ? `Submitted ${new Date(submission.submitted_at).toLocaleString("en-GB")}. Your update is shown below and can still be edited.`
             : "Review outputs and tomorrow’s follow-ups before submitting."}
         </p>
         <Button variant="solid" className="mt-3 w-full justify-center" onClick={onReview}>
@@ -616,9 +616,12 @@ export function MobileDailyReview({
             onChange={(e) => onNote(e.target.value)}
           />
         ) : (
-          <p className="mt-4 text-sm text-sev-low">
-            Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}
-          </p>
+          <div className="mt-4 text-sm">
+            <p className="text-sev-low">
+              Submitted {new Date(submission.submitted_at).toLocaleString("en-GB")}
+            </p>
+            <p className="mt-1 whitespace-pre-wrap break-words">{submission.note}</p>
+          </div>
         )}
         <p className="mt-4 text-xs text-mute">
           Unfinished work stays unfinished. You can still add and edit activities after submission,
@@ -634,6 +637,7 @@ export function MobileDailyReview({
                     date,
                     engineer,
                     (e) => plants.find((p) => p.id === e.plantId)?.name || e.customer,
+                    submission?.note || note,
                   ),
                 );
                 toast.success("Daily WhatsApp summary copied");

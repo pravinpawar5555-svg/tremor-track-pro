@@ -1,5 +1,7 @@
 import { CustomerCoverageSummary } from "./CustomerSupport";
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi } from "@tanstack/react-router";
+import { TeamDayUpdates } from "./ExecutionDayUpdates";
+import { useDaySubmissions } from "@/lib/execution-field-data";
 import { useState, type ReactNode } from "react";
 import { Activity, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileWarning, Handshake, MessageSquare, Search, ShieldAlert, Users, Wrench, type LucideIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -440,6 +442,8 @@ function Execution({ m, period }: { m: Model; period: Period }) {
   const [eng, setEng] = useState("all");
   const engs = ex.engineers.filter((e) => e.status === "active");
   const nameOf = (id: string) => ex.engineers.find((e) => e.id === id)?.name ?? "Unassigned";
+  const { user } = getRouteApi("/_authenticated").useRouteContext();
+  const dayUpdates = useDaySubmissions(user.id, TODAY, true);
   const jobs = ex.jobs.filter((j) => eng === "all" || j.assignedEngineerId === eng || j.secondaryEngineerId === eng);
   const by = (s: ReturnType<typeof jobStage>) => jobs.filter((j) => jobStage(j) === s);
   const cols = [
@@ -521,6 +525,7 @@ function Execution({ m, period }: { m: Model; period: Period }) {
         </Panel>
 
         <div className="grid gap-4">
+          <TeamDayUpdates compact engineers={engs.filter((e) => eng === "all" || e.id === eng)} submissions={dayUpdates.data ?? []} date={TODAY} />
           <Panel title="Execution Blockers">
             <div className="grid gap-2 px-4 py-3">
               {blockers.map(([l, v]) => (

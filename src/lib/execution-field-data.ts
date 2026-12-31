@@ -20,7 +20,7 @@ export async function readFieldActivities(from: string, to: string): Promise<Fie
   }
   return out;
 }
-async function readSubmissions(from: string, to: string): Promise<DaySubmission[]> {
+export async function readSubmissions(from: string, to: string): Promise<DaySubmission[]> {
   const out: DaySubmission[] = [];
   for (let offset = 0; ;) {
     const { data, error } = await db
@@ -50,6 +50,25 @@ export async function saveFieldActivity(a: FieldActivity) {
   if (!result.data) throw new Error("Saved work could not be read back.");
   return result.data;
 }
+export async function saveDayNote(input: { id: string; note: string }) {
+  const { data, error } = await db
+    .from("execution_day_submissions")
+    .update({ note: input.note })
+    .eq("id", input.id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  if (!data) throw new Error("Daily update could not be confirmed.");
+  return data;
+}
+/** One day's submitted updates for manager screens outside the Execution tab. */
+export function useDaySubmissions(userId: string, date: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["execution-field", userId, "submissions", date],
+    enabled: enabled && !!userId,
+    queryFn: () => readSubmissions(date, date),
+  });
+}
 export function useFieldWork(userId: string, from: string, to: string) {
   const client = useQueryClient();
   const query = useQuery({
@@ -78,11 +97,13 @@ export function useFieldWork(userId: string, from: string, to: string) {
     },
     onSuccess: refresh,
   });
+  const updateNote = useMutation({ mutationFn: saveDayNote, onSuccess: refresh });
   return {
     ...query,
     activities: query.data?.activities ?? [],
     submissions: query.data?.submissions ?? [],
     save,
     submit,
+    updateNote,
   };
 }

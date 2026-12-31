@@ -8,7 +8,7 @@ const mock = vi.hoisted(() => ({
   eq: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
-import { saveFieldActivity } from "../execution-field-data";
+import { saveFieldActivity, saveDayNote } from "../execution-field-data";
 import { blankActivity } from "../execution-field";
 beforeEach(() => {
   vi.clearAllMocks();
@@ -48,5 +48,16 @@ describe("Field activity saves", () => {
       actual_output: "Dashboard configured", status: "completed", correction_note: "",
     }));
     expect(mock.eq).toHaveBeenCalledWith("id", "saved");
+  });
+  it("lets an engineer change a submitted daily update, sending only the text", async () => {
+    mock.single.mockResolvedValue({ data: { id: "s1", note: "Evening update" }, error: null });
+    expect((await saveDayNote({ id: "s1", note: "Evening update" })).note).toBe("Evening update");
+    expect(mock.from).toHaveBeenCalledWith("execution_day_submissions");
+    expect(mock.update).toHaveBeenCalledWith({ note: "Evening update" });
+    expect(mock.eq).toHaveBeenCalledWith("id", "s1");
+  });
+  it("reports a refused daily update change instead of claiming it saved", async () => {
+    mock.single.mockResolvedValue({ data: null, error: new Error("Denied") });
+    await expect(saveDayNote({ id: "s1", note: "x" })).rejects.toThrow("Denied");
   });
 });

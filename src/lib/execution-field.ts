@@ -68,6 +68,8 @@ export interface DaySubmission {
   work_date: string;
   note: string;
   submitted_at: string;
+  updated_at?: string | null;
+  history?: unknown;
 }
 export interface WorkEntry {
   key: string;

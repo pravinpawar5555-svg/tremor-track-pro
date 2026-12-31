@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useDomain } from "@/lib/domain";
+import { useExecution } from "@/lib/execution";
+import { useDaySubmissions } from "@/lib/execution-field-data";
 import {
   todayIso,
   addTask,
@@ -642,6 +644,30 @@ function TaskDrawer({ task: t, data, manager, me, onClose, onWait, onRemind }: {
 
 // ------------------------------------------------------------------ right rail
 
+/** Manager only: Execution engineers' submitted daily updates beside the close-day summaries. */
+function ExecutionDayUpdatesPanel({ date }: { date: string }) {
+  const { user } = Route.useRouteContext();
+  const ex = useExecution();
+  const q = useDaySubmissions(user.id, date, true);
+  const rows = q.data ?? [];
+  return (
+    <div data-testid="execution-day-updates" className="border-t border-line">
+      <div className="px-4 pt-3 text-xs font-semibold">Execution daily updates</div>
+      {q.isError ? <p role="alert" className="px-4 py-2 text-xs text-sev-high">Execution updates could not be loaded.</p> : null}
+      {rows.length ? (
+        <ul className="divide-y divide-line/60">
+          {rows.map((s) => (
+            <li key={s.id} className="px-4 py-2 text-xs">
+              <div className="flex justify-between gap-2"><span className="font-medium">{ex.engineers.find((e) => e.id === s.engineer_id)?.name || "Execution engineer"}</span><span className="num text-mute">{timeOf(s.submitted_at)}</span></div>
+              {s.note ? <p className="mt-1 whitespace-pre-wrap break-words text-mute">{s.note}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : q.isPending ? <p className="px-4 py-2 text-xs text-mute">Loading…</p> : <p className="px-4 py-2 text-xs text-mute">No Execution engineer has submitted this day yet.</p>}
+    </div>
+  );
+}
+
 function CloseDayCard({ data: _d, manager, me, date, dayTasks, closures, onClose }: { data: AppData; manager: boolean; me: string; date: string; dayTasks: Task[]; closures: { engineerId: string; workDate: string; closedAt: string; note: string; completed: number; assigned: number }[]; onClose: () => void }) {
   const today = useToday();
   if (manager) {
@@ -658,6 +684,7 @@ function CloseDayCard({ data: _d, manager, me, date, dayTasks, closures, onClose
             ))}
           </ul>
         ) : <Empty>No engineer has closed this day yet.</Empty>}
+        <ExecutionDayUpdatesPanel date={date} />
       </Panel>
     );
   }

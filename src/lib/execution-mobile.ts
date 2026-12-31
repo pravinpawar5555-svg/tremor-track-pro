@@ -25,6 +25,7 @@ export function dailyWhatsApp(
   date: string,
   engineer: string,
   customer: (e: WorkEntry) => string,
+  note = "",
 ) {
   const done = entries.filter((e) => e.status === "completed").length;
   return [
@@ -32,6 +33,7 @@ export function dailyWhatsApp(
     `${date} | ${engineer}`,
     `${entries.length} activities · ${done} completed · ${entries.length - done} unfinished`,
     "",
+    ...(note.trim() ? ["Summary:", note.trim(), ""] : []),
     ...entries.flatMap((e, i) => [
       `${i + 1}. ${customer(e) || "Independent work"} — ${activityTypes[e.type] || e.type.replaceAll("_", " ")}`,
       `Status: ${activityStatuses[e.status as keyof typeof activityStatuses] || e.status.replaceAll("_", " ")}`,

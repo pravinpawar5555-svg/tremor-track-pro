@@ -498,6 +498,13 @@
       "when": 1798586584308,
       "tag": "0070_execution_daily_work_without_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798676105640,
+      "tag": "0071_execution_day_update_editable",
+      "breakpoints": true
     }
   ]
 }

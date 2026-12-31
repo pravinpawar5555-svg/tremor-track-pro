@@ -1,3 +1,8 @@
+# Daily updates visible to the manager, customer list assigned
+- [x] Engineers can edit their submitted daily update (history kept); manager sees every engineer's update in Execution daily/overview/history/export, Daily Work and the dashboard. 225 tests pass; temporary engineer and manager checks passed on desktop and phone; temporary rows removed.
+- [x] 26 exact-match customers from the uploaded list assigned to their Execution engineers with history.
+- [ ] 11 list names still unassigned — waits on the manager: 5 close spellings (NOCIL, Dhariwal, Welspun, Aarti Drugs, BMM Ispat Hospet), MLD Pumping Station (two list names, one plant), Laxmi Organic U#1 and U#1 Utility, GHWR Pumping Station, Amoli Organics (no plant).
+
 # Execution daily work without approval
 - [x] Remove submitted-day locks in the activity validator and desktop/phone entry forms; preserve access and history.
 - [x] All 222 regression tests pass; temporary Execution login verified desktop/phone add/edit after submission, completion/reload, audit history, denied reassignment and ordinary Daily Work task create/complete/reload. Temporary records removed.

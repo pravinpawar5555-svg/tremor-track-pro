@@ -19,3 +19,5 @@
 - Execution attachments use private execution-files storage, engineer-keyed RLS paths and stable cloud references; sign file links only on open. Drafts are identity-keyed and device-local, never confirmed work — prevents public files, expired saved URLs and false saves.
 
 - Customer ownership/support uses identity-keyed customer-support.ts queries, independent plant SPOC/dated backup fields and technical_support_* records; reviewed allocation and idempotent actions preserve historical actors, explicit transfers and private CS/ticket boundaries — no duplicate work or credential imports.
+
+- Execution day submissions (the engineer's written daily update) are edited only by their own engineer through a note-only update with database-kept history; every manager view of daily work (Execution daily/overview/history/export, Daily Work, dashboard) reads them via execution-field-data.ts and ExecutionDayUpdates.tsx — a submitted update is never a lock and is never hidden when no activity rows exist.

@@ -40,9 +40,18 @@ export const initialAllocations: {engineer:string;plants:string[]}[] = [
  {engineer:"Nitesh Kumar Gond",plants:["CENTRAL UTILITY JSL","MLD PUMPING STATION 5-7 MLD & 30 MLD","MLD PUMPING STATION-15 MLD","JSW DOLVI PP1","JSW DOLVI COP1","JSW DOLVI COP2","JSW DOLVI LCP1234","JSW DOLVI LCP567","PCBL","TOYOTSU RARE VIZAG","NOVONESIS VADA","BMM ISPAT"]}
 ];
 export function matchAllocation(name:string,plants:{id:string;name:string}[]) {
- const exact=plants.filter(p=>normalizeCustomer(p.name)===normalizeCustomer(name));
+ const n=normalizeCustomer(name);
+ const exact=plants.filter(p=>normalizeCustomer(p.name)===n);
  if(exact.length===1) return {id:exact[0]!.id,status:"Matched"};
  return {id:"",status:exact.length>1?"Ambiguous — confirm":"Unmatched — choose existing plant"};
+}
+/** Suggests a plant for unmatched list names that are a longer or shorter spelling of exactly one plant.
+ * A plant that two list names point at is never suggested, and suggestions are never pre-ticked. */
+export function suggestAllocations<T extends {source:string;id:string;status:string}>(rows:T[],plants:{id:string;name:string}[]):T[] {
+ const close=(name:string)=>{const n=normalizeCustomer(name);const c=plants.filter(p=>{const m=normalizeCustomer(p.name);return m.length>=4&&(n.startsWith(m)||m.startsWith(n));});return c.length===1?c[0]!.id:"";};
+ const taken=new Set(rows.filter(r=>r.id).map(r=>r.id));
+ const picks=rows.map(r=>r.id?"":close(r.source));
+ return rows.map((r,i)=>{const id=picks[i];return id&&!taken.has(id)&&picks.filter(x=>x===id).length===1?{...r,id,status:"Suggested — confirm"}:r;});
 }
 async function allRows<T>(make:(offset:number)=>PromiseLike<{data:T[]|null;error:{message:string}|null}>) {
  const out:T[]=[];for(let offset=0;;){const r=await make(offset);if(r.error)throw new Error(r.error.message);if(!r.data?.length)break;out.push(...r.data);offset+=r.data.length;}return out;

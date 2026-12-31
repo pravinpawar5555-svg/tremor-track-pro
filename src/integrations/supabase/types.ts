@@ -762,24 +762,30 @@ export type Database = {
       execution_day_submissions: {
         Row: {
           engineer_id: string
+          history: NonNullable<Json>
           id: string
           note: string
           submitted_at: string
+          updated_at: string | null
           work_date: string
         }
         ComputedFields: never
         Insert: {
           engineer_id: string
+          history?: NonNullable<Json>
           id?: string
           note?: string
           submitted_at?: string
+          updated_at?: string | null
           work_date?: string
         }
         Update: {
           engineer_id?: string
+          history?: NonNullable<Json>
           id?: string
           note?: string
           submitted_at?: string
+          updated_at?: string | null
           work_date?: string
         }
         Relationships: [
