@@ -71,17 +71,6 @@ export function ExecutionAlerts() {
               Follow-up due · {a.customer_name || a.planned_work}
             </Link>
           ))}
-          {mine &&
-          !field.submissions.some((s) => s.engineer_id === mine.id) &&
-          field.activities.some((a) => a.engineer_id === mine.id) ? (
-            <Link
-              to="/execution"
-              search={{ tab: "daily", action: "review" }}
-              className="min-h-12 rounded-lg bg-base px-2 py-3 text-sm text-signal"
-            >
-              Daily update not submitted
-            </Link>
-          ) : null}
           {!notes.length && !activities.length ? (
             <p className="text-xs text-mute">No job or customer follow-up exception recorded.</p>
           ) : null}

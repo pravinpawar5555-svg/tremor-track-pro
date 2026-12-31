@@ -1,3 +1,5 @@
+import { useDomain } from "@/lib/domain";
+import { ExecutionReminderList, useExecutionUpdateReminders } from "./ExecutionUpdateReminders";
 import { useSupportNotifications } from "@/lib/customer-support";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -16,7 +18,15 @@ const hhmm = () => {
   return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
 };
 
-export function NotificationBell({ executionContent }: { executionContent?: ReactNode }) {
+function ExecutionReminderBell({ executionContent }: { executionContent?: ReactNode }) {
+  const reminders = useExecutionUpdateReminders();
+  return <NotificationBellBody executionContent={<><ExecutionReminderList compact />{executionContent}</>} executionCount={reminders.pending.length}/>;
+}
+export function NotificationBell(props: { executionContent?: ReactNode }) {
+  const domain = useDomain(), data = useData();
+  return domain === "execution" || data.role === "manager" ? <ExecutionReminderBell {...props}/> : <NotificationBellBody {...props}/>;
+}
+function NotificationBellBody({ executionContent, executionCount = 0 }: { executionContent?: ReactNode; executionCount?: number }) {
   const data = useData();
   const {user}=getRouteApi("/_authenticated").useRouteContext();
   const support=useSupportNotifications(user.id);
@@ -89,7 +99,7 @@ export function NotificationBell({ executionContent }: { executionContent?: Reac
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chats, me]);
-  const total = notes.length + chats.length + support.notes.length;
+  const total = notes.length + chats.length + support.notes.length + executionCount;
 
   const shown = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -210,7 +220,7 @@ export function NotificationBell({ executionContent }: { executionContent?: Reac
               </li>
             ))}
           </ul>
-        ) : chats.length ? null : (
+        ) : chats.length || support.notes.length || executionCount || executionContent ? null : (
           <div className="px-3 py-6 text-center text-xs text-mute">No new notifications.</div>
         )}
       </PopoverContent>

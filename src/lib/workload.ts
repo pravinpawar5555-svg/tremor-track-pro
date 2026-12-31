@@ -99,6 +99,7 @@ export async function loadLeaves() {
   if (error) throw new Error(error.message);
   leaves = (data ?? []).map((r: any) => ({ id: r.id, personId: r.person_id, start: r.start_date, end: r.end_date, reason: r.reason, note: r.note, status: r.status ?? "approved" }));
   emitLeaves();
+  return leaves;
 }
 export function useLeaves() {
   useEffect(() => {

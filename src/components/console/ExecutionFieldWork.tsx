@@ -1016,6 +1016,7 @@ export function ExecutionFieldWork({
       ) : null}
       {ex.ready && !field.isPending && !field.isError && mode === "planner" ? (
         <>
+          <div className="rounded-lg bg-panel p-3 text-xs text-mute ring-1 ring-line">Site · Office · Remote support · Travel · Approved leave / WFH · Named holidays / Off. A day may have several work types; open it for details. Submitted notes alone do not identify a work type.</div>
           <MobileAgenda
             key={date + (search.span || "week")}
             from={from}
@@ -1029,7 +1030,7 @@ export function ExecutionFieldWork({
             onSearch={onSearch}
             onOpen={openEntry}
           />
-          <div className="hidden space-y-4 md:block">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">Engineer Workload Planner</h2>
               <div className="flex gap-2">
@@ -1090,6 +1091,7 @@ export function ExecutionFieldWork({
                           >
                             <div className="text-xs text-mute">{fmtDate(d)}</div>
                             <div className="mt-1 truncate text-xs font-semibold">{plan.label}</div>
+                            <div className="mt-1 flex flex-wrap gap-1">{[...new Set(plan.work.map(w => w.location))].map(l => <span key={l} className="rounded bg-signal/10 px-1 text-[10px] text-signal">{l === "remote" ? "Remote support" : locations[l]}</span>)}</div>
                             <div className="text-[11px] text-mute">
                               {plan.work.length} planned items
                             </div>

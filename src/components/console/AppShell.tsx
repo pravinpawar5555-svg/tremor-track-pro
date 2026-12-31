@@ -22,6 +22,7 @@ import { useDomain } from "@/lib/domain";
 import { navAllowed } from "@/lib/access";
 import { usePermissions } from "@/lib/permissions";
 import { RefreshControls } from "@/components/console/RefreshControls";
+import { ExecutionReminderBanner } from "./ExecutionUpdateReminders";
 import { ExecutionAlerts } from "./ExecutionAlerts";
 import { ExecutionMobileNav } from "./ExecutionMobile";
 import { NotificationBell } from "@/components/console/NotificationBell";
@@ -366,6 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               executionMobile && "execution-mobile-surface",
             )}
           >
+            <ExecutionReminderBanner />
             {children}
           </div>
         </main>

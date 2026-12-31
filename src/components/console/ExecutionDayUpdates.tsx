@@ -1,3 +1,4 @@
+import { WhatsAppReminder } from "./ExecutionUpdateReminders";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
@@ -97,7 +98,7 @@ export function TeamDayUpdates({
   onOpen,
   compact = false,
 }: {
-  engineers: { id: string; name: string; status: string }[];
+  engineers: { id: string; name: string; status: string; mobile?: string }[];
   submissions: DaySubmission[];
   date: string;
   onOpen?: (engineerId: string) => void;
@@ -124,6 +125,7 @@ export function TeamDayUpdates({
                   {s.note || "No summary text was written."}
                 </p>
               ) : null}
+              {!s ? <div className="mt-2"><WhatsAppReminder engineer={e} date={date}/></div> : null}
               {onOpen ? (
                 <Button className="mt-2" onClick={() => onOpen(e.id)}>
                   Open {e.name.split(" ")[0]}'s day
