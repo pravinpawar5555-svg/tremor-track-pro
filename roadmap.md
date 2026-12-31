@@ -1,3 +1,7 @@
+# Direct Execution assignment in Plant Edit
+- [x] Manager selects an existing Execution engineer for the exact edited plant, reviews the change and saves with a reason and effective date; backup/contact settings and other work stay untouched.
+- [x] Desktop/phone assignment and reload verified with temporary records; assignment history confirmed, test records removed; 227 regression tests passed.
+
 # Daily updates visible to the manager, customer list assigned
 - [x] Engineers can edit their submitted daily update (history kept); manager sees every engineer's update in Execution daily/overview/history/export, Daily Work and the dashboard. 225 tests pass; temporary engineer and manager checks passed on desktop and phone; temporary rows removed.
 - [x] 26 exact-match customers from the uploaded list assigned to their Execution engineers with history.

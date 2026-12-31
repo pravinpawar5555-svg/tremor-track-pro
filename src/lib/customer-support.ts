@@ -8,6 +8,10 @@ export type SupportEvent = Database["public"]["Tables"]["technical_support_event
 export type TechnicalComm = Database["public"]["Tables"]["customer_communications"]["Row"];
 export type OwnedPlant = Database["public"]["Tables"]["plants"]["Row"];
 export type AllocationHistory = Database["public"]["Tables"]["customer_allocation_history"]["Row"];
+/** Change only the selected plant's SPOC; retain its backup and contact settings. */
+export function plantSpocAllocation(p: OwnedPlant, engineerId: string) {
+ return {plant_id:p.id,engineer_id:engineerId,backup_id:p.execution_backup_id||"",backup_from:p.backup_from||"",backup_to:p.backup_to||"",cycle_days:p.contact_cycle_days?String(p.contact_cycle_days):"",cycle_monthly:p.contact_cycle_monthly};
+}
 export const supportStatuses: Record<string,string> = {new:"New",acknowledged:"Acknowledged",in_progress:"In Progress",awaiting_customer:"Awaiting Customer",awaiting_hardware:"Awaiting Hardware",site_visit_required:"Site Visit Required",resolved:"Resolved — awaiting verification",closed:"Verified & Closed",reopened:"Reopened"};
 export const issueCategories = ["Sensor disconnected","Gateway disconnected","Sensor battery issue","Hardware malfunction","Sensor replacement required","Gateway replacement required","Dashboard configuration","Incorrect sensor mapping","Data not available","Machine details required","Customer coordination","Site visit required","Other technical issue"];
 export const supportActions = ["Customer contacted","Branch sales team contacted","Remote troubleshooting performed","Site visit planned","Hardware complaint registered","Sensor replacement completed","Gateway restored","Dashboard configuration completed","Awaiting customer response","Issue resolved"];

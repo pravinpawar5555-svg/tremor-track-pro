@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { contactDue, initialAllocations, matchAllocation, suggestAllocations, nextSupportStatuses, supportUpdateError, technicalWorkEntries, type TechnicalComm, type SupportEvent, type SupportRequest } from "../customer-support";
+import { contactDue, initialAllocations, matchAllocation, suggestAllocations, nextSupportStatuses, supportUpdateError, technicalWorkEntries, plantSpocAllocation, type OwnedPlant, type TechnicalComm, type SupportEvent, type SupportRequest } from "../customer-support";
 describe("Independent customer ownership and contact cycles",()=>{
+ it("assigns the exact edited plant without changing backup or contact settings",()=>{
+  const p={id:"plant-123",name:"Similar spelling",execution_spoc_id:"old",execution_backup_id:"backup",backup_from:"2026-12-01",backup_to:"2026-12-31",contact_cycle_days:15,contact_cycle_monthly:false,engineer_id:"cs"} as OwnedPlant;
+  expect(plantSpocAllocation(p,"selected-id")).toEqual({plant_id:"plant-123",engineer_id:"selected-id",backup_id:"backup",backup_from:"2026-12-01",backup_to:"2026-12-31",cycle_days:"15",cycle_monthly:false});
+  expect(p.engineer_id).toBe("cs");
+ });
+ it("allows explicit unassignment while retaining the monthly contact cycle",()=>{
+  const p={id:"plant",execution_backup_id:null,backup_from:null,backup_to:null,contact_cycle_days:30,contact_cycle_monthly:true} as OwnedPlant;
+  expect(plantSpocAllocation(p,"")).toEqual({plant_id:"plant",engineer_id:"",backup_id:"",backup_from:"",backup_to:"",cycle_days:"30",cycle_monthly:true});
+ });
  it("previews all 37 allocations without creating unmatched plants",()=>{expect(initialAllocations.flatMap(x=>x.plants)).toHaveLength(37);expect(matchAllocation("AMOLI ORGANICS",[]).id).toBe("");});
  it("matches only unambiguous existing names, ignoring case and spacing",()=>{expect(matchAllocation("JSW DOLVI PP1",[{id:"one",name:"JSW DOLVI  PP1"}]).id).toBe("one");expect(matchAllocation("BAJAJ MUKAND",[{id:"one",name:"BAJAJ MUKAND"},{id:"two",name:"Bajaj Mukand"}]).id).toBe("");});
  it("suggests a close spelling for one list name but never one plant for two names",()=>{const plants=[{id:"n",name:"NOCIL"},{id:"m",name:"MLD PUMPING STATION"}];const rows=suggestAllocations([{source:"NOCIL PAWANE",id:"",status:"Unmatched"},{source:"MLD PUMPING STATION-15 MLD",id:"",status:"Unmatched"},{source:"MLD PUMPING STATION 5-7 MLD & 30 MLD",id:"",status:"Unmatched"},{source:"AMOLI ORGANICS",id:"",status:"Unmatched"}],plants);expect(rows.map(r=>r.id)).toEqual(["n","","",""]);expect(rows[0]?.status).toBe("Suggested — confirm");});

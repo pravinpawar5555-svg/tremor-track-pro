@@ -1,4 +1,5 @@
 import { PlantSpocLabel } from "@/components/console/CustomerSupport";
+import { PlantExecutionAssignment } from "@/components/console/PlantExecutionAssignment";
 import { useCustomerSupport } from "@/lib/customer-support";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
@@ -283,7 +284,7 @@ function PlantsPage() {
                 ))}
               </Select>
             </Field>
-            {form.id ? <div className="sm:col-span-2"><PlantSpocLabel id={form.id}/>{isManager ? <Link className="ml-3 text-sm text-signal" to="/execution" search={{tab:"allocation"}}>Change Execution SPOC in Customer Allocation →</Link> : null}</div> : null}
+            {form.id ? isManager ? allocation.plants.find(p => p.id === form.id) ? <PlantExecutionAssignment key={form.id} plant={allocation.plants.find(p => p.id === form.id)!} allocation={allocation}/> : <p role="status" className="text-sm sm:col-span-2">{allocation.isError ? "Customer assignment could not load. Refresh to try again." : "Loading Execution assignment…"}</p> : <div className="sm:col-span-2"><PlantSpocLabel id={form.id}/></div> : null}
             <div className="panel-inset grid gap-3 p-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-4">
               <div className="label-caps sm:col-span-2 xl:col-span-4">Branch & commercial ownership</div>
               <Field label="Branch">
